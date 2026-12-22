@@ -1,0 +1,56 @@
+# 4-day plan (Tue 22 to Fri 25 December 2026)
+
+Assumes about 10 focused hours a day and an AI coding assistant. Each day ends with something deployed and working. If a day slips, cut from the bottom of the cut list, never from guardrails or tests.
+
+**Review focus** (most likely to bite): profile with an unknown allergen spelling; cart edited after preview; two parallel `place_order` calls; "yes, but make it two" (not consent); request with no city match or nothing under budget.
+
+## Day 1 (Tue): data, auth, commerce
+Goal: deployed URL where `/api/eval/token` and search work.
+
+- [x] **1.1 Repo** (1h). New public GitHub repo, pnpm workspace as in ARCHITECTURE.md, typecheck, Vitest, CI. _Done:_ CI green.
+- [x] **1.2 Read the dataset** (1h). Put it in `data/`, read its README, all 40 intents and the injected descriptions. Resolve every open question in DECISIONS.md. Write `seed/mapping.ts`.
+- [x] **1.3 Schema and seed** (1.5h). DATABASE.md. _Test:_ 120 restaurants, 3,000 dishes; unknown allergen value stops the seed.
+- [x] **1.4 Auth** (2h). Signup, login, profile, API tokens, `/api/eval/token`. _Test:_ each diet creates a working token; user B cannot read user A's data.
+- [x] **1.5 Search and menu** (2h). `searchRestaurants(userId, filters)`, `getMenu(userId, restaurantId)`, `etaMinutes(prepMin, km)`. _Test:_ one per filter, plus `etaMinutes(15, 5) === 30`.
+- [ ] **1.6 First deploy** (1h). DEPLOYMENT.md. (Local server verified; Render deploy pending user Render setup.)
+
+## Day 2 (Wed): cart, guardrails, confirmation, MCP
+Goal: a full safe order from MCP Inspector.
+
+- [ ] **2.1 Guardrails** (2h). `checkDish(constraints, dish): Verdict`. Table tests first: every diet × veg, egg, non-veg, Jain; every allergen and synonym; missing data.
+- [ ] **2.2 Cart** (1.5h). `addToCart`, `viewCart`. _Test:_ allergen rejected; second restaurant needs `replace_cart`; closed rejected; quantity 0 removes.
+- [ ] **2.3 Confirmation and orders** (2h). `previewOrder`, `placeOrder`, `cancelOrder`. _Test:_ no id, wrong user, expired, reused, cart changed, two parallel calls create one order, total above ₹2,000 needs `confirm_high_value`.
+- [ ] **2.4 Simulator** (1h). _Test:_ with a fake clock the status walks all five states.
+- [ ] **2.5 MCP server** (2.5h). The 8 tools from MCP.md. _Test:_ integration test with the SDK client for the whole flow and a 401 without a token.
+- [ ] **2.6 Real client** (1h). Inspector and Cursor or Claude Desktop against the deployed URL. Record a short clip.
+
+## Day 3 (Thu): Genie agent and web app
+Goal: order by chat in the browser.
+
+- [ ] **3.1 Agent loop** (2.5h). AGENT.md. MCP client with the user's token, streaming, fallback model.
+- [ ] **3.2 Consent gate** (1h). `isExplicitYes(text)`, `canPlace(turnState)`. _Test:_ "yes", "haan kar do" pass; "yes but make it two", "ok what else is there" fail.
+- [ ] **3.3 Pages** (3.5h). Login, signup, onboarding, home, chat with cart panel, per DESIGN.md (phone first). These come first.
+- [ ] **3.4 Tracking and history** (1h). SSE timeline, orders page, profile, connect page.
+- [ ] **3.4b Browse screens** (2h, only if 3.1 to 3.5 are done). Search, restaurant and cart pages. The brief does not require them.
+- [ ] **3.5 Voice and Hinglish** (1.5h). Test in Chrome on the deployed URL.
+- [ ] **3.6 Deploy** (0.5h).
+
+## Day 4 (Fri): evals, hardening, submission
+Goal: submitted with honest numbers.
+
+- [ ] **4.1 Eval script** (2.5h). EVALS.md.
+- [ ] **4.2 First run** (1h). Save the report unchanged as `evals/results/run-1.md`.
+- [ ] **4.3 Fix the worst failure** (2h). Write it up in WALKTHROUGH.md. Run again.
+- [ ] **4.4 Red team** (1.5h). GUARDRAILS.md trap list against the live server.
+- [ ] **4.5 Docs** (1h). README links and results, ARCHITECTURE.md matches the code.
+- [ ] **4.6 Submit** (1h). SUBMISSION.md. Finish at least 3 hours before the deadline.
+
+## Cut list (cut from the top)
+0. Search, restaurant and cart pages, and the tracking map
+1. G2 usual-order memory
+2. Orders history page styling
+3. Hinglish polish (keep voice for the bonus)
+4. Mobile layout refinements
+
+## Start evals early
+If free-tier rate limits are low, run a 5-intent smoke test at the end of Day 3 so Day 4 has no surprises.

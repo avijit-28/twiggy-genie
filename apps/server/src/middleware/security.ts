@@ -1,0 +1,70 @@
+import type { NextFunction, Request, Response } from 'express';
+import { ZodError } from 'zod';
+import { AppError } from '@twiggy/shared';
+import type { AppEnv } from '../env.js';
+
+export function securityHeaders(_req: Request, res: Response, next: NextFunction) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=()');
+  res.setHeader('X-Powered-By', 'Twiggy-Genie');
+  next();
+}
+
+export function originGuard(env: AppEnv) {
+  const allowed = new Set(
+    env.ALLOWED_ORIGINS.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+
+  return (req: Request, res: Response, next: NextFunction) => {
+    const method = req.method.toUpperCase();
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+      next();
+      return;
+    }
+
+    // Requests authenticated by Bearer token (e.g. /mcp or API clients) don't rely on cookies.
+    const authHeader = req.header('authorization');
+    if (authHeader?.startsWith('Bearer ')) {
+      next();
+      return;
+    }
+
+    const origin = req.header('origin');
+    if (origin && !allowed.has(origin)) {
+      res.status(403).json({
+        code: 'UNAUTHORIZED',
+        message: 'Cross-origin request denied.',
+        hint: 'Send requests from an allowed origin.',
+      });
+      return;
+    }
+    next();
+  };
+}
+
+export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
+  if (err instanceof AppError) {
+    res.status(err.httpStatus).json(err.toJSON());
+    return;
+  }
+
+  if (err instanceof ZodError) {
+    res.status(400).json({
+      code: 'VALIDATION_ERROR',
+      message: err.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; '),
+      hint: 'Check request fields and types.',
+    });
+    return;
+  }
+
+  console.error('Unhandled error:', err instanceof Error ? err.message : 'Unknown error');
+  res.status(500).json({
+    code: 'VALIDATION_ERROR',
+    message: 'An unexpected server error occurred.',
+    hint: 'Please try again in a moment.',
+  });
+}
