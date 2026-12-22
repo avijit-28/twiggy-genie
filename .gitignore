@@ -7,11 +7,14 @@
 *.pfx
 secrets/
 credentials/
-*.sqlite
-*.sqlite3
+*.sql
+!packages/db/src/migrations/*.sqlite
+*.sql
+!packages/db/src/migrations/*.sqlite3
 *.db
 *.dump
 *.sql
+!packages/db/src/migrations/*.sql
 backups/
 uploads/private/
 *.log
