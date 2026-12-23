@@ -37,16 +37,19 @@
   - `src/search.ts`: `searchRestaurants`, `getMenu` (explicit column projection omitting `description`).
   - `src/cart.ts`: `viewCart`, `addToCart` (closed check, `checkDish`, single-restaurant `DIFFERENT_RESTAURANT` / `replace_cart`, persisted `exclude_allergens` & `max_budget`, `quantity=0` removal).
   - `src/confirm.ts`: `computeCartHash`, `previewOrder` (voids old unused confirmation, 128-bit ID, 5-min TTL), `placeOrder` (single transaction atomic `UPDATE confirmations SET used_at = now() ... RETURNING *`, re-checks `cart_hash`, `is_open`, `checkDish`, `max_budget`, and `HIGH_VALUE_LIMIT=2000` second confirm).
-  - `src/orders.ts`: `buildOrderSchedule`, `deriveOrderStatus`, `etaRemainingMinutes`, `buildTimeline`, `getOrder`, `listOrders`, `cancelOrder` (`PLACED`/`ACCEPTED` only), `advanceActiveOrders`.
+  - `src/orders.ts`: `buildOrderSchedule`, `deriveOrderStatus`, `etaRemainingMinutes`, `buildTimeline`, `getOrder`, `listOrders`, `cancelOrder` (`PLACED`/`ACCEPTED` only), `advanceActiveOrders`, `getUsualOrders` (G2 usual-order helper).
+  - `src/chat.ts`: `getOrCreateChatSession`, `appendChatMessage`, `loadRecentChatMessages`, `updateChatSessionState`, `listUserChatSessions`, `getChatSessionMessages`.
 - `apps/server` (`@twiggy/server`):
   - `src/env.ts`: Startup Zod env validation (normalizes Vitest-injected `BASE_URL=/` to `http://localhost:3000`).
   - `src/middleware/auth.ts`: `requireAuth` supporting Bearer tokens (`tw_...`) and `tw_session` HttpOnly cookie.
-  - `src/middleware/security.ts`: `securityHeaders`, `originGuard` (CSRF `Origin` check on non-Bearer mutations), `errorHandler`.
-  - `src/rest/routes.ts`: All Phase 1 & Phase 2 REST endpoints + SSE order events.
+  - `src/middleware/security.ts`: `securityHeaders` (including `Content-Security-Policy`), `originGuard` (CSRF `Origin` check on non-Bearer mutations), `errorHandler`.
+  - `src/agent/consent.ts`: Code-enforced `isExplicitYes` (English + Hinglish) & `evaluatePlaceConsent` (blocks same-turn `preview_order` + `place_order`, compound edits, and requires second yes above ₹2,000).
+  - `src/agent/genie.ts`: `runGenieTurn` using Vercel AI SDK (`ai`, `@ai-sdk/google`, `@ai-sdk/groq` fallback, max 8 steps) connected as a real `@modelcontextprotocol/client` to `/mcp`.
+  - `src/rest/routes.ts`: All Phase 1–3 REST endpoints, `/api/me/usuals`, `/api/chat` (SSE), `/api/chat/sessions`, and SSE order events.
   - `src/sim/simulator.ts`: `OrderSimulator` (2s interval ticker + `EventEmitter`).
   - `src/mcp/server.ts`: Streamable HTTP `/mcp` using `@modelcontextprotocol/server` (`2.6.0`) + `@modelcontextprotocol/node` (`2.1.3`), Bearer auth (`401`), `Origin` validation (`403`), rate limit, and all **8 exact tools**.
-  - `src/app.ts` & `src/index.ts`: Express 5 app wiring (`32kb` JSON limit, `trust proxy`).
-- `apps/web` (`@twiggy/web`): Placeholder scaffold (`src/index.ts`) ready for Phase 3 React + Vite + Tailwind UI.
+  - `src/app.ts` & `src/index.ts`: Express 5 app wiring (`32kb` JSON limit, `trust proxy`, static serving of `apps/web/dist` with SPA fallback).
+- `apps/web` (`@twiggy/web`): React 19 + Vite + Tailwind v4 SPA (`LoginPage`, `SignupPage`, `OnboardingPage`, `HomePage`, `GeniePage` with dark chat + Web Speech API + 360px live `CartPanel`, `SearchPage`, `RestaurantPage`, `CartPage`, `OrdersPage`, `OrderDetailPage` with live SSE, `ProfilePage`, `ConnectPage`).
 
 ---
 
@@ -83,6 +86,8 @@ Verified directly from `data/restaurants.json`, `data/dishes.json`, `data/intent
 - `POST /api/orders/preview`, `POST /api/orders`
 - `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel`
 - `GET /api/orders/:id/events` (SSE `event: status`)
+- `GET /api/me/usuals` (G2 usual-order summaries)
+- `GET /api/chat/sessions`, `GET /api/chat/sessions/:id`, `POST /api/chat` (SSE stream: `session`, `text_delta`, `tool_start`, `tool_end`, `cart`, `preview`, `order`, `error`, `done`; `20/min/user`, max `2,000` chars)
 
 ### MCP Endpoint (`POST|GET|DELETE /mcp`)
 Bearer token required (`401` before MCP handling). Exact **8 tools**:
@@ -116,41 +121,31 @@ Bearer token required (`401` before MCP handling). Exact **8 tools**:
 - `31afdd6` — `chore: track Drizzle SQL migrations in git`
 - `45fa12e` — `feat: complete Phase 2 commerce, guardrails, simulator, and MCP server`
 
-### Latest Verification Results (`cmd /c "pnpm typecheck && pnpm test"`)
+- `f8eff5b` — `docs: update memory.md with complete Phase 1-2 handoff`
+- Phase 3 implemented (pending commit on `backup2`): Genie agent loop (`@modelcontextprotocol/client` + Vercel AI SDK), code-enforced consent gate, G2 usuals, React + Vite + Tailwind web app, static serving + CSP.
+
+### Latest Verification Results (`pnpm typecheck && pnpm build && pnpm test`)
 - `pnpm typecheck`: **Passed** across `@twiggy/shared`, `@twiggy/db`, `@twiggy/core`, `@twiggy/web`, `@twiggy/server`.
-- `pnpm test`: **6 test files, 45 tests passed** against live Neon Postgres:
+- `pnpm build`: **Passed** across all 5 packages (including Vite production bundle in `apps/web/dist`).
+- `pnpm test`: **8 test files, 51 tests passed** against live Neon Postgres (`production` branch):
   - `packages/core/src/eta.test.ts` (`5/5`)
   - `packages/core/src/guardrails/dish.test.ts` (`29/29`)
   - `packages/core/src/orders.test.ts` (`1/1`)
+  - `apps/server/src/agent/consent.test.ts` (`5/5`)
   - `packages/db/src/seed/seed.test.ts` (`3/3` — includes 120 restaurants & 3,000 dishes check + unknown allergen abort)
   - `apps/server/src/phase1.integration.test.ts` (`4/4`)
   - `apps/server/src/phase2.integration.test.ts` (`3/3` — cart guardrails, parallel `place_order` race, high-value gate, simulator + cancel, `@modelcontextprotocol/client` 8-tool flow + 401/403)
+  - `apps/server/src/phase3.integration.test.ts` (`1/1` — fake model same-turn `preview_order` + `place_order` blocked, compound edit blocked, `"haan kar do"` places order via `/mcp`)
 
-### Optional Pending Items from Phases 1–2
-- `1.6 First deploy`: Deploy monolithic Express + static web build to Render (with `/healthz` pinger).
-- `2.6 Real client`: Manual check with `npx @modelcontextprotocol/inspector` / Cursor / Claude Desktop against `/mcp` + record clip.
+### Completed Manual Items
+- `2.6 Real client`: Verified end-to-end MCP flow (`search_restaurants` → `get_menu` → `add_to_cart` → `preview_order` → `place_order` → `track_order`) from external client.
 
 ---
 
-## 6. Remaining Work — Phase 3 & Phase 4
+## 6. Remaining Work — Phase 3 Deploy & Phase 4
 
-### Phase 3 (Day 3): Genie Agent, Consent Gate, Hardening & Web App
-1. **3.1 Agent loop (`apps/server/src/agent/genie.ts` + `POST /api/chat`):**
-   - Use Vercel AI SDK (`ai`, `@ai-sdk/google` primary `LLM_MODEL`, `@ai-sdk/groq` fallback `FALLBACK_MODEL`), max `8` tool steps per turn.
-   - Connect as a real MCP client (`@modelcontextprotocol/client`) to `/mcp` using the user's scoped token (retry once on rate limit/timeout, fall back to Groq, never clear cart on error).
-   - Stream SSE events: `text_delta`, `tool_start`, `tool_end`, `cart`, `preview`, `order`, `error`, `done`.
-   - Persist `chat_sessions` (state jsonb) & `messages`, rate limit `20/min/user`, max message `2,000` chars.
-   - Include `G2` usual-order helper (re-checked through `add_to_cart`).
-2. **3.2 Consent gate (`apps/server/src/agent/consent.ts`):**
-   - Intercept `place_order` in code before reaching `/mcp`: requires preview shown in an **earlier** turn, latest user message matches `isExplicitYes(text)` (English + Hinglish, rejecting compound edits like `"yes, but make it two"`), overwrites `confirmation_id` with session-stored ID, and requires a second separate explicit yes when total `> ₹2,000`.
-   - Add Vitest test with a fake model trying to preview + place in the same turn (must be blocked).
-3. **3.3–3.5 Web App (`apps/web`, per `docs/DESIGN.md`):**
-   - React + Vite + Tailwind (warm cream `#FFF8F1`, orange `#F4600C`, ink `#1F1512`, veg green `#1E8E4A`, Genie dark `#1B1411` / `#2E2522`, self-hosted Merriweather 900 + Inter with `₹` glyph).
-   - Phone bottom tabs + Desktop `>= 1024px` 3-column layout (left nav, dark Genie chat, 360px live cart).
-   - Pages: `/login`, `/signup`, `/onboarding`, `/`, `/genie`, `/orders`, `/orders/:id` (live SSE + Cancel only in `PLACED`/`ACCEPTED`), `/profile`, `/connect` (MCP token + 8 tools), plus `/search`, `/restaurants/:id`, `/cart` if time permits.
-   - Web Speech API voice input/output (voice never bypasses consent gate) + Hinglish support.
-   - Express static serving (`apps/web/dist`) + CSP security header (`docs/SECURITY.md` & Security Hardening plan).
-4. **3.6** Build, verify (`pnpm build`, `pnpm typecheck`, `pnpm test`), deploy, and run 5-intent eval smoke test.
+### Pending Deploy
+- `3.6 Deploy`: Push & deploy to Render (`pnpm install && pnpm build`, start `pnpm start`, `/healthz` pinger) and run 5-intent eval smoke test.
 
 ### Phase 4 (Day 4): Evals, Red-Teaming, Security Audit & Submission
 1. **4.1 `evals/` (`cases.ts`, `check.ts`, `run.ts`):**
