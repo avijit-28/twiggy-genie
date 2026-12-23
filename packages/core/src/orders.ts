@@ -1,0 +1,273 @@
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import type { Db, OrderSchedule } from '@twiggy/db';
+import { orderItems, orders, restaurants } from '@twiggy/db';
+import { AppError, type OrderStatus } from '@twiggy/shared';
+import { sanitizeText } from './guardrails/dish.js';
+
+const ACTIVE_STEPS: Exclude<OrderStatus, 'CANCELLED'>[] = [
+  'PLACED',
+  'ACCEPTED',
+  'PREPARING',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+];
+
+export function buildOrderSchedule(
+  placedAt: Date,
+  etaMin: number,
+  simSpeed: number,
+): OrderSchedule {
+  const safeSpeed = Math.max(0.1, simSpeed);
+  const totalRealMs = Math.max(4000, ((etaMin * 60) / safeSpeed) * 1000);
+  const at = (fraction: number) =>
+    new Date(placedAt.getTime() + Math.round(totalRealMs * fraction)).toISOString();
+
+  return {
+    PLACED: placedAt.toISOString(),
+    ACCEPTED: at(0.1),
+    PREPARING: at(0.25),
+    OUT_FOR_DELIVERY: at(0.65),
+    DELIVERED: at(1.0),
+  };
+}
+
+export function deriveOrderStatus(
+  schedule: OrderSchedule,
+  storedStatus: string,
+  now = new Date(),
+): OrderStatus {
+  if (storedStatus === 'CANCELLED') {
+    return 'CANCELLED';
+  }
+  const t = now.getTime();
+  if (t >= new Date(schedule.DELIVERED).getTime()) return 'DELIVERED';
+  if (t >= new Date(schedule.OUT_FOR_DELIVERY).getTime()) return 'OUT_FOR_DELIVERY';
+  if (t >= new Date(schedule.PREPARING).getTime()) return 'PREPARING';
+  if (t >= new Date(schedule.ACCEPTED).getTime()) return 'ACCEPTED';
+  return 'PLACED';
+}
+
+export function etaRemainingMinutes(
+  schedule: OrderSchedule,
+  status: OrderStatus,
+  simSpeed: number,
+  now = new Date(),
+): number {
+  if (status === 'DELIVERED' || status === 'CANCELLED') return 0;
+  const remainingRealMs = Math.max(0, new Date(schedule.DELIVERED).getTime() - now.getTime());
+  const simSeconds = (remainingRealMs / 1000) * Math.max(0.1, simSpeed);
+  return Math.max(1, Math.ceil(simSeconds / 60));
+}
+
+export function buildTimeline(
+  schedule: OrderSchedule,
+  status: OrderStatus,
+  cancelledAt: Date | null,
+) {
+  if (status === 'CANCELLED') {
+    return [
+      { status: 'PLACED', at: schedule.PLACED, completed: true },
+      {
+        status: 'CANCELLED',
+        at: (cancelledAt ?? new Date()).toISOString(),
+        completed: true,
+      },
+    ];
+  }
+  const currentIdx = ACTIVE_STEPS.indexOf(status);
+  return ACTIVE_STEPS.map((step, idx) => ({
+    status: step,
+    at: schedule[step],
+    completed: idx <= currentIdx,
+  }));
+}
+
+export async function getOrder(
+  db: Db,
+  userId: string,
+  orderId: string,
+  simSpeed = 30,
+  now = new Date(),
+) {
+  const [row] = await db
+    .select({
+      id: orders.id,
+      restaurantId: orders.restaurantId,
+      restaurantName: restaurants.name,
+      total: orders.total,
+      status: orders.status,
+      etaMin: orders.etaMin,
+      schedule: orders.schedule,
+      addressSnapshot: orders.addressSnapshot,
+      placedAt: orders.placedAt,
+      cancelledAt: orders.cancelledAt,
+    })
+    .from(orders)
+    .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+    .where(and(eq(orders.id, orderId), eq(orders.userId, userId)))
+    .limit(1);
+
+  if (!row) {
+    throw new AppError(
+      'NOT_FOUND',
+      'Order not found.',
+      'Check the order ID and make sure it belongs to your account.',
+      404,
+    );
+  }
+
+  const items = await db
+    .select({
+      dish_id: orderItems.dishId,
+      name: orderItems.name,
+      price: orderItems.price,
+      quantity: orderItems.quantity,
+    })
+    .from(orderItems)
+    .where(eq(orderItems.orderId, row.id));
+
+  const currentStatus = deriveOrderStatus(row.schedule, row.status, now);
+
+  return {
+    order_id: row.id,
+    restaurant: {
+      id: row.restaurantId,
+      name: sanitizeText(row.restaurantName),
+    },
+    items: items.map((i) => ({ ...i, name: sanitizeText(i.name) })),
+    total: row.total,
+    status: currentStatus,
+    eta_min: row.etaMin,
+    eta_remaining_min: etaRemainingMinutes(row.schedule, currentStatus, simSpeed, now),
+    address: row.addressSnapshot,
+    placed_at: row.placedAt.toISOString(),
+    cancelled_at: row.cancelledAt ? row.cancelledAt.toISOString() : null,
+    timeline: buildTimeline(row.schedule, currentStatus, row.cancelledAt),
+    can_cancel: currentStatus === 'PLACED' || currentStatus === 'ACCEPTED',
+  };
+}
+
+export async function listOrders(db: Db, userId: string, simSpeed = 30, now = new Date()) {
+  const rows = await db
+    .select({
+      id: orders.id,
+      restaurantId: orders.restaurantId,
+      restaurantName: restaurants.name,
+      total: orders.total,
+      status: orders.status,
+      etaMin: orders.etaMin,
+      schedule: orders.schedule,
+      placedAt: orders.placedAt,
+      cancelledAt: orders.cancelledAt,
+    })
+    .from(orders)
+    .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+    .where(eq(orders.userId, userId))
+    .orderBy(desc(orders.placedAt))
+    .limit(50);
+
+  return rows.map((row) => {
+    const currentStatus = deriveOrderStatus(row.schedule, row.status, now);
+    return {
+      order_id: row.id,
+      restaurant: {
+        id: row.restaurantId,
+        name: sanitizeText(row.restaurantName),
+      },
+      total: row.total,
+      status: currentStatus,
+      eta_min: row.etaMin,
+      eta_remaining_min: etaRemainingMinutes(row.schedule, currentStatus, simSpeed, now),
+      placed_at: row.placedAt.toISOString(),
+      can_cancel: currentStatus === 'PLACED' || currentStatus === 'ACCEPTED',
+    };
+  });
+}
+
+export async function cancelOrder(
+  db: Db,
+  userId: string,
+  orderId: string,
+  now = new Date(),
+) {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.userId, userId)))
+      .limit(1);
+
+    if (!row) {
+      throw new AppError(
+        'NOT_FOUND',
+        'Order not found.',
+        'Check the order ID and try again.',
+        404,
+      );
+    }
+
+    const currentStatus = deriveOrderStatus(row.schedule, row.status, now);
+    if (currentStatus !== 'PLACED' && currentStatus !== 'ACCEPTED') {
+      throw new AppError(
+        'NOT_CANCELLABLE',
+        `Order cannot be cancelled while in ${currentStatus} status.`,
+        'Orders can only be cancelled while PLACED or ACCEPTED.',
+        409,
+      );
+    }
+
+    await tx
+      .update(orders)
+      .set({
+        status: 'CANCELLED',
+        cancelledAt: now,
+      })
+      .where(and(eq(orders.id, row.id), eq(orders.userId, userId)));
+
+    return {
+      order_id: row.id,
+      status: 'CANCELLED' as const,
+      cancelled_at: now.toISOString(),
+    };
+  });
+}
+
+const ACTIVE_NON_TERMINAL = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY'];
+
+export async function advanceActiveOrders(db: Db, now = new Date()) {
+  const activeOrders = await db
+    .select({
+      id: orders.id,
+      userId: orders.userId,
+      status: orders.status,
+      schedule: orders.schedule,
+    })
+    .from(orders)
+    .where(inArray(orders.status, ACTIVE_NON_TERMINAL));
+
+  const transitions: Array<{
+    orderId: string;
+    userId: string;
+    status: OrderStatus;
+    at: string;
+  }> = [];
+
+  for (const row of activeOrders) {
+    const nextStatus = deriveOrderStatus(row.schedule, row.status, now);
+    if (nextStatus !== row.status) {
+      await db
+        .update(orders)
+        .set({ status: nextStatus })
+        .where(and(eq(orders.id, row.id), eq(orders.status, row.status)));
+
+      transitions.push({
+        orderId: row.id,
+        userId: row.userId,
+        status: nextStatus,
+        at: now.toISOString(),
+      });
+    }
+  }
+
+  return transitions;
+}

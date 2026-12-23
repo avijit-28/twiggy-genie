@@ -2,11 +2,18 @@ import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
 import type { Db } from '@twiggy/db';
 import type { AppEnv } from './env.js';
+import { createMcpHandler } from './mcp/server.js';
 import { errorHandler, originGuard, securityHeaders } from './middleware/security.js';
 import { createRestRouter } from './rest/routes.js';
+import { OrderSimulator } from './sim/simulator.js';
 
-export function createApp(db: Db, env: AppEnv): Express {
+export function createAppWithSimulator(db: Db, env: AppEnv): {
+  app: Express;
+  simulator: OrderSimulator;
+} {
   const app = express();
+  const simulator = new OrderSimulator(db, env.SIM_SPEED);
+
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
@@ -15,8 +22,13 @@ export function createApp(db: Db, env: AppEnv): Express {
   app.use(cookieParser());
   app.use(originGuard(env));
 
-  app.use(createRestRouter(db, env));
+  app.all('/mcp', createMcpHandler(db, env, simulator));
+  app.use(createRestRouter(db, env, simulator));
 
   app.use(errorHandler);
-  return app;
+  return { app, simulator };
+}
+
+export function createApp(db: Db, env: AppEnv): Express {
+  return createAppWithSimulator(db, env).app;
 }

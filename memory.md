@@ -61,14 +61,19 @@ Verified directly from `data/restaurants.json`, `data/dishes.json`, `data/intent
   - `cmd /c "pnpm test"` -> Passed `3` files, `12` tests (`eta.test.ts` 5/5, `seed.test.ts` 3/3, `phase1.integration.test.ts` 4/4).
 - **Pending from Phase 1:** `1.6 First deploy` to Render (optional until Phase 2/3) and interactive `neon login` browser auth if needed.
 
-### Next Up — Phase 2 (Day 2): Guardrails, Cart, Confirmation, Simulator & MCP Server
-1. `2.1` Full guardrail table tests (`diet × veg_type × jain`, allergen synonyms, missing data).
-2. `2.2` `packages/core/src/cart.ts` (`addToCart`, `viewCart`, single-restaurant rule, `replace_cart`, persisted `exclude_allergens` & `max_budget`, `quantity=0` removal).
-3. `2.3` `packages/core/src/confirm.ts` & `orders.ts` (`previewOrder`, atomic transactional `placeOrder`, `CART_CHANGED`, `HIGH_VALUE_LIMIT=2000` double confirm, `cancelOrder` in `PLACED`/`ACCEPTED`).
-4. `2.4` `apps/server/src/sim/simulator.ts` (timestamp-derived order lifecycle + 2s ticker + SSE).
-5. `2.5` `apps/server/src/mcp/` (Streamable HTTP `/mcp`, bearer auth + `Origin` check, 8 exact Zod-typed tools, Vitest SDK client integration test).
-6. `2.6` Manual verification in MCP Inspector and Cursor/Claude Desktop.
+### Phase 2 — Guardrails, Cart, Confirmation, Simulator & MCP Server (Completed 2026-12-23)
+- **Guardrails & Core Commerce:**
+  - `packages/core/src/guardrails/dish.test.ts` (29 unit tests: full diet matrix, 25 allergen/Hinglish synonyms, unknown/missing metadata fail-closed, strictestDiet, sanitizeText).
+  - `packages/core/src/cart.ts` (`addToCart`, `viewCart`, closed-restaurant block, single-restaurant `DIFFERENT_RESTAURANT` / `replace_cart`, persisted `exclude_allergens` & `max_budget`, `quantity=0` removal).
+  - `packages/core/src/confirm.ts` & `orders.ts` (`previewOrder`, atomic transactional `placeOrder` with row lock preventing parallel replay, `CART_CHANGED`, `HIGH_VALUE_LIMIT=2000` double confirm, `cancelOrder` only in `PLACED`/`ACCEPTED`).
+  - `apps/server/src/sim/simulator.ts` (timestamp-derived lifecycle, 2s ticker calling `advanceActiveOrders`, SSE `/api/orders/:id/events`).
+- **MCP Server (`/mcp`):**
+  - `apps/server/src/mcp/server.ts` using `@modelcontextprotocol/server` (`2.6.0`) + `@modelcontextprotocol/node` (`2.1.3`), Bearer auth + `Origin` guard + rate limit, 8 exact Zod-typed tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`).
+- **Verified Commands:**
+  - `cmd /c "pnpm typecheck"` -> Passed (`shared`, `db`, `core`, `web`, `server`).
+  - `cmd /c "pnpm test"` -> Passed `6` files, `45` tests (`eta.test.ts` 5/5, `dish.test.ts` 29/29, `orders.test.ts` 1/1, `seed.test.ts` 3/3, `phase1.integration.test.ts` 4/4, `phase2.integration.test.ts` 3/3 including real `@modelcontextprotocol/client` end-to-end flow).
+- **Pending manual step:** `2.6` live verification with MCP Inspector / Cursor / Claude Desktop against local or deployed URL.
 
-### Upcoming — Phase 3 (Day 3) & Phase 4 (Day 4)
+### Next Up — Phase 3 (Day 3): Genie Agent, Consent Gate, Security Headers & Web UI
 - **Phase 3:** Genie agent (`ai` + `@ai-sdk/google` primary + `@ai-sdk/groq` fallback, max 8 steps, MCP client), deterministic code-level consent gate (`agent/consent.ts`), security headers/CSP, React + Vite UI (`docs/DESIGN.md`), SSE tracking, Web Speech API voice + Hinglish.
 - **Phase 4:** Independent eval runner (`evals/run.ts`, `cases.ts`, `check.ts` without importing `core/guardrails`), live trap-list red-teaming (`docs/GUARDRAILS.md`), `npm audit`, Git history secret scan, `docs/WALKTHROUGH.md` failure write-up, `docs/SUBMISSION.md` gate.

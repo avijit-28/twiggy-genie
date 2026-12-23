@@ -155,3 +155,22 @@ export const GetMenuSchema = z.object({
   restaurant_id: z.string().trim().min(1).max(32),
   include_blocked: z.boolean().default(false),
 });
+
+export const AddToCartSchema = z.object({
+  dish_id: z.string().trim().min(1).max(32),
+  quantity: z.number().int().min(0).max(20).default(1),
+  mode: z.enum(['add', 'set']).default('add'),
+  replace_cart: z.boolean().default(false),
+  exclude_allergens: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  max_budget: z.number().int().min(1).max(50000).optional(),
+});
+
+export const PlaceOrderSchema = z.object({
+  confirmation_id: z.string().trim().min(1).max(128),
+  confirm_high_value: z.boolean().optional(),
+});
+
+export const OrderIdSchema = z.object({
+  order_id: z.string().uuid(),
+});
+

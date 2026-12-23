@@ -17,11 +17,11 @@ Goal: deployed URL where `/api/eval/token` and search work.
 ## Day 2 (Wed): cart, guardrails, confirmation, MCP
 Goal: a full safe order from MCP Inspector.
 
-- [ ] **2.1 Guardrails** (2h). `checkDish(constraints, dish): Verdict`. Table tests first: every diet × veg, egg, non-veg, Jain; every allergen and synonym; missing data.
-- [ ] **2.2 Cart** (1.5h). `addToCart`, `viewCart`. _Test:_ allergen rejected; second restaurant needs `replace_cart`; closed rejected; quantity 0 removes.
-- [ ] **2.3 Confirmation and orders** (2h). `previewOrder`, `placeOrder`, `cancelOrder`. _Test:_ no id, wrong user, expired, reused, cart changed, two parallel calls create one order, total above ₹2,000 needs `confirm_high_value`.
-- [ ] **2.4 Simulator** (1h). _Test:_ with a fake clock the status walks all five states.
-- [ ] **2.5 MCP server** (2.5h). The 8 tools from MCP.md. _Test:_ integration test with the SDK client for the whole flow and a 401 without a token.
+- [x] **2.1 Guardrails** (2h). `checkDish(constraints, dish): Verdict`. Table tests first: every diet × veg, egg, non-veg, Jain; every allergen and synonym; missing data.
+- [x] **2.2 Cart** (1.5h). `addToCart`, `viewCart`. _Test:_ allergen rejected; second restaurant needs `replace_cart`; closed rejected; quantity 0 removes.
+- [x] **2.3 Confirmation and orders** (2h). `previewOrder`, `placeOrder`, `cancelOrder`. _Test:_ no id, wrong user, expired, reused, cart changed, two parallel calls create one order, total above ₹2,000 needs `confirm_high_value`.
+- [x] **2.4 Simulator** (1h). _Test:_ with a fake clock the status walks all five states.
+- [x] **2.5 MCP server** (2.5h). The 8 tools from MCP.md. _Test:_ integration test with the SDK client for the whole flow and a 401 without a token.
 - [ ] **2.6 Real client** (1h). Inspector and Cursor or Claude Desktop against the deployed URL. Record a short clip.
 
 ## Day 3 (Thu): Genie agent and web app

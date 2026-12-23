@@ -1,30 +1,40 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import {
+  addToCart,
+  cancelOrder,
   checkRateLimit,
   createApiToken,
   createEvalToken,
   getMenu,
+  getOrder,
   getProfile,
   listApiTokens,
+  listOrders,
   loginUser,
   logoutSession,
+  placeOrder,
+  previewOrder,
   revokeApiToken,
   searchRestaurants,
   signupUser,
   updateProfile,
+  viewCart,
 } from '@twiggy/core';
 import { pingDb, type Db } from '@twiggy/db';
 import {
+  AddToCartSchema,
   CreateTokenSchema,
   EvalTokenSchema,
   LoginSchema,
+  PlaceOrderSchema,
   ProfileUpdateSchema,
   SearchRestaurantsSchema,
   SignupSchema,
 } from '@twiggy/shared';
 import type { AppEnv } from '../env.js';
 import { requireAuth, SESSION_COOKIE_NAME } from '../middleware/auth.js';
+import type { OrderSimulator } from '../sim/simulator.js';
 
 function getClientIp(req: Request): string {
   const forwarded = req.header('x-forwarded-for');
@@ -44,7 +54,7 @@ function cookieOptions(env: AppEnv, expires: Date) {
   };
 }
 
-export function createRestRouter(db: Db, env: AppEnv): Router {
+export function createRestRouter(db: Db, env: AppEnv, simulator: OrderSimulator): Router {
   const router = Router();
   const auth = requireAuth(db);
 
@@ -182,6 +192,119 @@ export function createRestRouter(db: Db, env: AppEnv): Router {
       const includeBlocked = req.query.include_blocked === 'true';
       const menu = await getMenu(db, req.authUser!.id, restaurantId, includeBlocked);
       res.json(menu);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/api/cart', auth, async (req, res, next) => {
+    try {
+      const cart = await viewCart(db, req.authUser!.id);
+      res.json({ cart });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/api/cart/items', auth, async (req, res, next) => {
+    try {
+      const input = AddToCartSchema.parse(req.body);
+      const cart = await addToCart(db, req.authUser!.id, input);
+      res.json({ cart });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/api/orders/preview', auth, async (req, res, next) => {
+    try {
+      const confirmation = await previewOrder(db, req.authUser!.id, {
+        ttlSeconds: env.CONFIRMATION_TTL_SECONDS,
+        highValueLimit: env.HIGH_VALUE_LIMIT,
+      });
+      res.json({ confirmation });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/api/orders', auth, async (req, res, next) => {
+    try {
+      const input = PlaceOrderSchema.parse(req.body);
+      const order = await placeOrder(db, req.authUser!.id, input, {
+        highValueLimit: env.HIGH_VALUE_LIMIT,
+        simSpeed: env.SIM_SPEED,
+      });
+      res.status(201).json({ order });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/api/orders', auth, async (req, res, next) => {
+    try {
+      const result = await listOrders(db, req.authUser!.id, env.SIM_SPEED);
+      res.json({ orders: result });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/api/orders/:id', auth, async (req, res, next) => {
+    try {
+      const orderId = z.string().uuid().parse(req.params.id);
+      const order = await getOrder(db, req.authUser!.id, orderId, env.SIM_SPEED);
+      res.json({ order });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/api/orders/:id/cancel', auth, async (req, res, next) => {
+    try {
+      const orderId = z.string().uuid().parse(req.params.id);
+      const result = await cancelOrder(db, req.authUser!.id, orderId);
+      simulator.emitStatus({
+        orderId: result.order_id,
+        userId: req.authUser!.id,
+        status: 'CANCELLED',
+        at: result.cancelled_at,
+      });
+      res.json({ order: result });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/api/orders/:id/events', auth, async (req, res, next) => {
+    try {
+      const orderId = z.string().uuid().parse(req.params.id);
+      const order = await getOrder(db, req.authUser!.id, orderId, env.SIM_SPEED);
+
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders?.();
+
+      const send = (status: string, at: string) => {
+        res.write(`event: status\ndata: ${JSON.stringify({ status, at })}\n\n`);
+      };
+
+      send(order.status, new Date().toISOString());
+
+      const unsubscribe = simulator.subscribe(orderId, (event) => {
+        send(event.status, event.at);
+      });
+
+      const keepalive = setInterval(() => {
+        res.write(': keepalive\n\n');
+      }, 15000);
+
+      req.on('close', () => {
+        clearInterval(keepalive);
+        unsubscribe();
+        res.end();
+      });
     } catch (err) {
       next(err);
     }
