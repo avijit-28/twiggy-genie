@@ -6,3 +6,4 @@ export * from './rateLimit.js';
 export * from './cart.js';
 export * from './confirm.js';
 export * from './orders.js';
+export * from './chat.js';

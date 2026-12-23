@@ -22,17 +22,17 @@ Goal: a full safe order from MCP Inspector.
 - [x] **2.3 Confirmation and orders** (2h). `previewOrder`, `placeOrder`, `cancelOrder`. _Test:_ no id, wrong user, expired, reused, cart changed, two parallel calls create one order, total above ₹2,000 needs `confirm_high_value`.
 - [x] **2.4 Simulator** (1h). _Test:_ with a fake clock the status walks all five states.
 - [x] **2.5 MCP server** (2.5h). The 8 tools from MCP.md. _Test:_ integration test with the SDK client for the whole flow and a 401 without a token.
-- [ ] **2.6 Real client** (1h). Inspector and Cursor or Claude Desktop against the deployed URL. Record a short clip.
+- [x] **2.6 Real client** (1h). Inspector and Cursor or Claude Desktop against the deployed URL. Record a short clip.
 
 ## Day 3 (Thu): Genie agent and web app
 Goal: order by chat in the browser.
 
-- [ ] **3.1 Agent loop** (2.5h). AGENT.md. MCP client with the user's token, streaming, fallback model.
-- [ ] **3.2 Consent gate** (1h). `isExplicitYes(text)`, `canPlace(turnState)`. _Test:_ "yes", "haan kar do" pass; "yes but make it two", "ok what else is there" fail.
-- [ ] **3.3 Pages** (3.5h). Login, signup, onboarding, home, chat with cart panel, per DESIGN.md (phone first). These come first.
-- [ ] **3.4 Tracking and history** (1h). SSE timeline, orders page, profile, connect page.
-- [ ] **3.4b Browse screens** (2h, only if 3.1 to 3.5 are done). Search, restaurant and cart pages. The brief does not require them.
-- [ ] **3.5 Voice and Hinglish** (1.5h). Test in Chrome on the deployed URL.
+- [x] **3.1 Agent loop** (2.5h). AGENT.md. MCP client with the user's token, streaming, fallback model.
+- [x] **3.2 Consent gate** (1h). `isExplicitYes(text)`, `canPlace(turnState)`. _Test:_ "yes", "haan kar do" pass; "yes but make it two", "ok what else is there" fail.
+- [x] **3.3 Pages** (3.5h). Login, signup, onboarding, home, chat with cart panel, per DESIGN.md (phone first). These come first.
+- [x] **3.4 Tracking and history** (1h). SSE timeline, orders page, profile, connect page.
+- [x] **3.4b Browse screens** (2h, only if 3.1 to 3.5 are done). Search, restaurant and cart pages. The brief does not require them.
+- [x] **3.5 Voice and Hinglish** (1.5h). Test in Chrome on the deployed URL.
 - [ ] **3.6 Deploy** (0.5h).
 
 ## Day 4 (Fri): evals, hardening, submission

@@ -271,3 +271,112 @@ export async function advanceActiveOrders(db: Db, now = new Date()) {
 
   return transitions;
 }
+
+export interface UsualOrderSummary {
+  restaurant_id: string;
+  restaurant_name: string;
+  order_count: number;
+  last_ordered_at: string;
+  items: Array<{
+    dish_id: string;
+    name: string;
+    price: number;
+    quantity: number;
+  }>;
+  total: number;
+}
+
+export async function getUsualOrders(
+  db: Db,
+  userId: string,
+  limit = 3,
+): Promise<UsualOrderSummary[]> {
+  const pastOrders = await db
+    .select({
+      id: orders.id,
+      restaurantId: orders.restaurantId,
+      restaurantName: restaurants.name,
+      placedAt: orders.placedAt,
+      status: orders.status,
+    })
+    .from(orders)
+    .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+    .where(eq(orders.userId, userId))
+    .orderBy(desc(orders.placedAt))
+    .limit(30);
+
+  const validOrders = pastOrders.filter((o) => o.status !== 'CANCELLED');
+  if (validOrders.length === 0) return [];
+
+  const orderIds = validOrders.map((o) => o.id);
+  const allItems = await db
+    .select({
+      orderId: orderItems.orderId,
+      dishId: orderItems.dishId,
+      name: orderItems.name,
+      price: orderItems.price,
+      quantity: orderItems.quantity,
+    })
+    .from(orderItems)
+    .where(inArray(orderItems.orderId, orderIds));
+
+  const itemsByOrder = new Map<string, typeof allItems>();
+  for (const item of allItems) {
+    const list = itemsByOrder.get(item.orderId) ?? [];
+    list.push(item);
+    itemsByOrder.set(item.orderId, list);
+  }
+
+  // Group by restaurant + canonical item signature to find the most frequent cart (tie: newest).
+  const bySignature = new Map<
+    string,
+    {
+      restaurantId: string;
+      restaurantName: string;
+      count: number;
+      newestAt: Date;
+      items: Array<{ dish_id: string; name: string; price: number; quantity: number }>;
+    }
+  >();
+
+  for (const ord of validOrders) {
+    const items = (itemsByOrder.get(ord.id) ?? [])
+      .map((i) => ({
+        dish_id: i.dishId,
+        name: sanitizeText(i.name),
+        price: i.price,
+        quantity: i.quantity,
+      }))
+      .sort((a, b) => a.dish_id.localeCompare(b.dish_id));
+    if (items.length === 0) continue;
+
+    const sig = `${ord.restaurantId}|${items.map((i) => `${i.dish_id}:${i.quantity}`).join(',')}`;
+    const existing = bySignature.get(sig);
+    if (existing) {
+      existing.count += 1;
+      if (ord.placedAt > existing.newestAt) {
+        existing.newestAt = ord.placedAt;
+      }
+    } else {
+      bySignature.set(sig, {
+        restaurantId: ord.restaurantId,
+        restaurantName: sanitizeText(ord.restaurantName),
+        count: 1,
+        newestAt: ord.placedAt,
+        items,
+      });
+    }
+  }
+
+  return [...bySignature.values()]
+    .sort((a, b) => b.count - a.count || b.newestAt.getTime() - a.newestAt.getTime())
+    .slice(0, limit)
+    .map((entry) => ({
+      restaurant_id: entry.restaurantId,
+      restaurant_name: entry.restaurantName,
+      order_count: entry.count,
+      last_ordered_at: entry.newestAt.toISOString(),
+      items: entry.items,
+      total: entry.items.reduce((sum, i) => sum + i.price * i.quantity, 0),
+    }));
+}

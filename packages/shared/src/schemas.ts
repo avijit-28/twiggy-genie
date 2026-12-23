@@ -174,3 +174,9 @@ export const OrderIdSchema = z.object({
   order_id: z.string().uuid(),
 });
 
+export const ChatRequestSchema = z.object({
+  session_id: z.string().uuid().optional(),
+  message: z.string().trim().min(1).max(2000),
+  consent_action: z.enum(['place_order', 'confirm_high_value']).optional(),
+});
+

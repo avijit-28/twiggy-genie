@@ -6,11 +6,14 @@ import {
   checkRateLimit,
   createApiToken,
   createEvalToken,
+  getChatSessionMessages,
   getMenu,
   getOrder,
   getProfile,
+  getUsualOrders,
   listApiTokens,
   listOrders,
+  listUserChatSessions,
   loginUser,
   logoutSession,
   placeOrder,
@@ -24,6 +27,7 @@ import {
 import { pingDb, type Db } from '@twiggy/db';
 import {
   AddToCartSchema,
+  ChatRequestSchema,
   CreateTokenSchema,
   EvalTokenSchema,
   LoginSchema,
@@ -33,8 +37,9 @@ import {
   SignupSchema,
 } from '@twiggy/shared';
 import type { AppEnv } from '../env.js';
-import { requireAuth, SESSION_COOKIE_NAME } from '../middleware/auth.js';
+import { extractBearerToken, requireAuth, SESSION_COOKIE_NAME } from '../middleware/auth.js';
 import type { OrderSimulator } from '../sim/simulator.js';
+import { runGenieTurn } from '../agent/genie.js';
 
 function getClientIp(req: Request): string {
   const forwarded = req.header('x-forwarded-for');
@@ -306,6 +311,78 @@ export function createRestRouter(db: Db, env: AppEnv, simulator: OrderSimulator)
         res.end();
       });
     } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/api/me/usuals', auth, async (req, res, next) => {
+    try {
+      const usuals = await getUsualOrders(db, req.authUser!.id, 3);
+      res.json({ usuals });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/api/chat/sessions', auth, async (req, res, next) => {
+    try {
+      const sessions = await listUserChatSessions(db, req.authUser!.id);
+      res.json({ sessions });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/api/chat/sessions/:id', auth, async (req, res, next) => {
+    try {
+      const sessionId = z.string().uuid().parse(req.params.id);
+      const result = await getChatSessionMessages(db, req.authUser!.id, sessionId);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/api/chat', auth, async (req, res, next) => {
+    try {
+      await checkRateLimit(db, `chat:${req.authUser!.id}`, 20, 60);
+      const input = ChatRequestSchema.parse(req.body);
+
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders?.();
+
+      const writeEvent = (event: string, data: unknown) => {
+        if (!res.writableEnded) {
+          res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        }
+      };
+
+      const bearer = extractBearerToken(req) ?? undefined;
+
+      await runGenieTurn({
+        db,
+        env,
+        userId: req.authUser!.id,
+        bearerToken: bearer,
+        sessionId: input.session_id,
+        message: input.message,
+        consentAction: input.consent_action,
+        emit: (ev) => writeEvent(ev.event, ev.data),
+      });
+
+      if (!res.writableEnded) {
+        res.end();
+      }
+    } catch (err) {
+      if (res.headersSent) {
+        const message = err instanceof Error ? err.message : 'Chat stream failed';
+        res.write(`event: error\ndata: ${JSON.stringify({ code: 'CHAT_ERROR', message })}\n\n`);
+        res.write(`event: done\ndata: {}\n\n`);
+        res.end();
+        return;
+      }
       next(err);
     }
   });

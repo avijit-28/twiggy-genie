@@ -1,0 +1,35 @@
+@import "tailwindcss";
+@import "@fontsource/merriweather/900.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+
+:root {
+  --or: #F4600C;
+  --ink: #1F1512;
+  --mute: #75665F;
+  --cream: #FFF8F1;
+  --line: #F0E3D8;
+  --ok: #1E8E4A;
+  --genie-bg: #1B1411;
+  --genie-bubble: #2E2522;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--cream);
+  color: var(--ink);
+}
+
+.font-serif-brand {
+  font-family: 'Merriweather', Georgia, serif;
+  font-weight: 900;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
