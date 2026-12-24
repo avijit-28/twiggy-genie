@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { AllergenSelector } from '../components/AllergenSelector';
 import { BrandWordmark, Layout } from '../components/Layout';
 import {
@@ -49,8 +50,20 @@ export function LoginPage() {
 
       <div className="flex items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-sm space-y-6">
+          <div>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#F0E3D8] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#75665F] hover:text-[#1F1512] hover:border-[#F4600C] transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to landing page</span>
+            </Link>
+          </div>
+
           <div className="text-center space-y-3">
-            <BrandWordmark stacked />
+            <Link to="/" className="inline-block">
+              <BrandWordmark stacked />
+            </Link>
             <h1 className="font-serif-brand text-2xl text-[#1F1512]">Welcome back</h1>
           </div>
 
@@ -155,8 +168,20 @@ export function SignupPage() {
 
       <div className="flex items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-sm space-y-6">
+          <div>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#F0E3D8] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#75665F] hover:text-[#1F1512] hover:border-[#F4600C] transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to landing page</span>
+            </Link>
+          </div>
+
           <div className="text-center space-y-3">
-            <BrandWordmark stacked />
+            <Link to="/" className="inline-block">
+              <BrandWordmark stacked />
+            </Link>
             <h1 className="font-serif-brand text-2xl text-[#1F1512]">Create your account</h1>
           </div>
 
