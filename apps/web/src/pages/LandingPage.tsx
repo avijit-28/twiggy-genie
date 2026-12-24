@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mic } from 'lucide-react';
+import { ArrowRight, Mic, Search } from 'lucide-react';
 import { BrandWordmark } from '../components/Layout';
 import { VegMark } from '../components/VegMark';
 
@@ -89,16 +89,25 @@ export function LandingPage() {
                 value={craving}
                 onChange={(e) => setCraving(e.target.value)}
                 placeholder="Something spicy under ₹300, no peanuts"
-                className="w-full rounded-full bg-white text-[#1F1512] pl-5 pr-12 py-3 text-sm placeholder:text-[#75665F] focus:outline-none focus:ring-2 focus:ring-[#F4600C]"
+                className="w-full rounded-full bg-white text-[#1F1512] pl-5 pr-24 py-3 text-sm placeholder:text-[#75665F] focus:outline-none focus:ring-2 focus:ring-[#F4600C]"
               />
-              <button
-                type="button"
-                aria-label="Start voice ordering"
-                onClick={() => navigate('/signup')}
-                className="absolute right-1.5 h-9 w-9 rounded-full bg-[#F4600C] text-white flex items-center justify-center hover:bg-[#d95308]"
-              >
-                <Mic className="h-4 w-4" />
-              </button>
+              <div className="absolute right-1.5 flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="Start voice ordering"
+                  onClick={() => navigate('/signup')}
+                  className="h-9 w-9 rounded-full text-[#F4600C] flex items-center justify-center hover:bg-[#FFF8F1] transition-colors"
+                >
+                  <Mic className="h-4 w-4" />
+                </button>
+                <button
+                  type="submit"
+                  aria-label="Submit craving"
+                  className="h-9 w-9 rounded-full bg-[#F4600C] text-white flex items-center justify-center hover:bg-[#d95308] transition-colors"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+              </div>
             </form>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -107,12 +116,6 @@ export function LandingPage() {
                 className="rounded-full bg-[#F4600C] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#d95308] transition-colors"
               >
                 Start ordering
-              </Link>
-              <Link
-                to="/login"
-                className="rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-[#1F1512] hover:bg-[#FFF8F1] transition-colors"
-              >
-                Log in
               </Link>
             </div>
           </div>
@@ -162,7 +165,7 @@ export function LandingPage() {
                   <span className="font-bold text-sm text-[#1F1512]">₹{dish.price}</span>
                   <Link
                     to="/login"
-                    className="rounded-full border border-[#F4600C] px-3.5 py-1 text-xs font-semibold text-[#F4600C] hover:bg-[#F4600C] hover:text-white transition-colors"
+                    className="rounded-full bg-[#F4600C] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#d95308] transition-colors"
                   >
                     Log in to order
                   </Link>
@@ -184,10 +187,11 @@ export function LandingPage() {
               Connect Claude, Cursor or any MCP client to Twiggy with your personal token.
             </p>
             <Link
-              to="/signup"
-              className="inline-block rounded-full bg-[#F4600C] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#d95308] transition-colors"
+              to="/connect"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F4600C] hover:underline"
             >
-              Create an account to get a token
+              <span>View MCP setup</span>
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
