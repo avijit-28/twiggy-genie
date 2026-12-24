@@ -185,6 +185,11 @@ export function ProfilePage() {
           >
             {busy ? 'Saving...' : 'Save Changes'}
           </button>
+
+          <p className="text-xs text-[#75665F] leading-relaxed pt-1">
+            Allergen and dietary metadata comes from restaurant listings. If you have a severe
+            allergy, please confirm directly with the restaurant before consuming.
+          </p>
         </form>
       </div>
     </Layout>

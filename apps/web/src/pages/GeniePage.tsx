@@ -13,6 +13,7 @@ import {
 import { CartPanel } from '../components/CartPanel';
 import { Layout } from '../components/Layout';
 import {
+  apiFetch,
   streamChat,
   type OrderConfirmation,
 } from '../lib/api';
@@ -53,7 +54,9 @@ export function GeniePage() {
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastFailedMessage, setLastFailedMessage] = useState<string | null>(null);
   const [activePreview, setActivePreview] = useState<OrderConfirmation | null>(null);
+  const [highValueStepAsked, setHighValueStepAsked] = useState(false);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
 
   // Voice controls
@@ -93,6 +96,7 @@ export function GeniePage() {
     if (!clean || streaming) return;
 
     setError(null);
+    setLastFailedMessage(null);
     setStreaming(true);
     setInput('');
 
@@ -150,12 +154,14 @@ export function GeniePage() {
           },
           onPreview: (conf) => {
             setActivePreview(conf);
+            setHighValueStepAsked(false);
             setTurns((prev) =>
               prev.map((t) => (t.id === assistantId ? { ...t, preview: conf } : t)),
             );
           },
           onOrder: (ord) => {
             setActivePreview(null);
+            setHighValueStepAsked(false);
             void refreshCart();
             setTurns((prev) =>
               prev.map((t) => (t.id === assistantId ? { ...t, order: ord } : t)),
@@ -163,6 +169,7 @@ export function GeniePage() {
           },
           onError: (err) => {
             setError(err.message);
+            setLastFailedMessage(clean);
           },
           onDone: () => {
             if (speakReplies && finalReplyText && 'speechSynthesis' in window) {
@@ -176,6 +183,7 @@ export function GeniePage() {
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to reach Genie');
+      setLastFailedMessage(clean);
     } finally {
       setStreaming(false);
     }
@@ -187,6 +195,42 @@ export function GeniePage() {
       initialQuerySent.current = true;
       setSearchParams({}, { replace: true });
       void sendMessage(q);
+      return;
+    }
+
+    if (!sessionId && turns.length === 0) {
+      let active = true;
+      void (async () => {
+        try {
+          const sRes = await apiFetch<{ sessions: Array<{ id: string }> }>('/api/chat/sessions');
+          const latest = sRes.sessions[0];
+          if (!latest || !active) return;
+          const mRes = await apiFetch<{
+            session: { id: string };
+            messages: Array<{
+              id: string;
+              role: 'user' | 'assistant';
+              text: string;
+              toolCalls?: ToolStep[];
+            }>;
+          }>(`/api/chat/sessions/${latest.id}`);
+          if (!active) return;
+          setSessionId(mRes.session.id);
+          setTurns(
+            mRes.messages.map((m) => ({
+              id: m.id,
+              role: m.role,
+              text: m.text,
+              tools: m.toolCalls,
+            })),
+          );
+        } catch {
+          // Ignore cold-start session fetch errors
+        }
+      })();
+      return () => {
+        active = false;
+      };
     }
   }, [searchParams, setSearchParams]);
 
@@ -247,6 +291,22 @@ export function GeniePage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {turns.length > 0 && (
+              <button
+                type="button"
+                disabled={streaming}
+                onClick={() => {
+                  setSessionId(undefined);
+                  setTurns([]);
+                  setActivePreview(null);
+                  setHighValueStepAsked(false);
+                  setError(null);
+                }}
+                className="rounded-full bg-[#2E2522] px-3 py-1.5 text-xs text-[#E7D8CD] hover:text-white disabled:opacity-40"
+              >
+                New chat
+              </button>
+            )}
             <label className="hidden sm:inline-flex items-center gap-1.5 text-xs text-[#E7D8CD] cursor-pointer">
               <input
                 type="checkbox"
@@ -380,10 +440,19 @@ export function GeniePage() {
                         <button
                           type="button"
                           disabled={streaming}
-                          onClick={() => void sendMessage('Yes, place the order', 'place_order')}
+                          onClick={() => {
+                            if (turn.preview?.requires_high_value_confirm && !highValueStepAsked) {
+                              setHighValueStepAsked(true);
+                              void sendMessage('Yes', 'place_order');
+                            } else {
+                              void sendMessage('Yes, confirm and place the order', 'confirm_high_value');
+                            }
+                          }}
                           className="w-full rounded-full bg-[#F4600C] py-2.5 text-xs font-semibold text-white hover:bg-[#d95308] disabled:opacity-50"
                         >
-                          Place order · ₹{turn.preview.total}
+                          {turn.preview.requires_high_value_confirm && highValueStepAsked
+                            ? `Confirm High-Value Order · ₹${turn.preview.total}`
+                            : `Place order · ₹${turn.preview.total}`}
                         </button>
                       )}
                     </div>
@@ -413,8 +482,17 @@ export function GeniePage() {
         </div>
 
         {error && (
-          <div className="mx-4 mb-2 rounded-xl bg-red-900/60 border border-red-500/40 px-3.5 py-2 text-xs text-red-100">
-            {error}
+          <div className="mx-4 mb-2 rounded-xl bg-red-900/60 border border-red-500/40 px-3.5 py-2 text-xs text-red-100 flex items-center justify-between gap-2">
+            <span>{error}</span>
+            {lastFailedMessage && !streaming && (
+              <button
+                type="button"
+                onClick={() => void sendMessage(lastFailedMessage)}
+                className="rounded-full bg-red-500/30 px-2.5 py-1 font-semibold hover:bg-red-500/50 shrink-0"
+              >
+                Retry
+              </button>
+            )}
           </div>
         )}
 

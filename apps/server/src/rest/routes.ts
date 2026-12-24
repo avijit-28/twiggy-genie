@@ -360,12 +360,14 @@ export function createRestRouter(db: Db, env: AppEnv, simulator: OrderSimulator)
       };
 
       const bearer = extractBearerToken(req) ?? undefined;
+      const localPort = req.socket.localPort ?? env.PORT;
 
       await runGenieTurn({
         db,
         env,
         userId: req.authUser!.id,
         bearerToken: bearer,
+        mcpUrl: `http://127.0.0.1:${localPort}/mcp`,
         sessionId: input.session_id,
         message: input.message,
         consentAction: input.consent_action,

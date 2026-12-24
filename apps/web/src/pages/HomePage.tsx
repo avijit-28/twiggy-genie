@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Clock, RotateCcw, Sparkles, Star } from 'lucide-react';
+import { Clock, Mic, MicOff, RotateCcw, Sparkles, Star } from 'lucide-react';
 import { Layout } from '../components/Layout';
 import {
   apiFetch,
@@ -19,6 +19,53 @@ export function HomePage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const recRef = useRef<{ stop: () => void } | null>(null);
+
+  function toggleVoice() {
+    if (listening) {
+      recRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      };
+    };
+    const Rec = win.SpeechRecognition ?? win.webkitSpeechRecognition;
+    if (!Rec) {
+      setError('Voice input requires a browser with Web Speech API (e.g., Chrome).');
+      return;
+    }
+    const rec = new Rec();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    rec.onresult = (ev) => {
+      const t = ev.results[0]?.[0]?.transcript ?? '';
+      if (t) setPrompt((prev) => (prev ? `${prev} ${t}` : t));
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recRef.current = rec;
+    setListening(true);
+    rec.start();
+  }
 
   useEffect(() => {
     let active = true;
@@ -113,13 +160,27 @@ export function HomePage() {
           </p>
 
           <form onSubmit={askGenie} className="mt-5 flex flex-col sm:flex-row gap-2.5">
-            <input
-              type="text"
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder='Try "Something spicy under ₹300" or "Paneer biryani"...'
-              className="flex-1 rounded-full bg-[#2E2522] border border-[#FFF8F1]/15 px-5 py-3 text-sm text-white placeholder:text-[#E7D8CD]/60 focus:outline-none focus:ring-2 focus:ring-[#F4600C]"
-            />
+            <div className="flex-1 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleVoice}
+                aria-label={listening ? 'Stop voice input' : 'Speak your order'}
+                className={`rounded-full p-3 transition-colors shrink-0 ${
+                  listening
+                    ? 'bg-red-600 text-white animate-pulse'
+                    : 'bg-[#2E2522] border border-[#FFF8F1]/15 text-[#E7D8CD] hover:text-white'
+                }`}
+              >
+                {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
+              <input
+                type="text"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder='Try "Something spicy under ₹300" or "Paneer biryani"...'
+                className="flex-1 rounded-full bg-[#2E2522] border border-[#FFF8F1]/15 px-5 py-3 text-sm text-white placeholder:text-[#E7D8CD]/60 focus:outline-none focus:ring-2 focus:ring-[#F4600C]"
+              />
+            </div>
             <button
               type="submit"
               className="rounded-full bg-[#F4600C] px-6 py-3 text-sm font-semibold text-white hover:bg-[#d95308] transition-colors shrink-0"

@@ -11,6 +11,7 @@ import {
   getProfile,
   getUsualOrders,
   loadRecentChatMessages,
+  revokeApiToken,
   updateChatSessionState,
   viewCart,
 } from '@twiggy/core';
@@ -144,12 +145,14 @@ export async function runGenieTurn(params: {
 
   // 3. Connect as a real MCP client to /mcp using user's scoped token.
   let token = params.bearerToken;
+  let ephemeralTokenId: string | null = null;
   if (!token) {
-    const minted = await createApiToken(db, userId, 'Genie Chat');
+    const minted = await createApiToken(db, userId, 'Genie Chat (ephemeral)', 1);
     token = minted.token;
+    ephemeralTokenId = minted.id;
   }
 
-  const mcpEndpoint = params.mcpUrl ?? `${env.BASE_URL.replace(/\/$/, '')}/mcp`;
+  const mcpEndpoint = params.mcpUrl ?? `http://127.0.0.1:${env.PORT}/mcp`;
   const mcpClient = new Client({ name: 'twiggy-genie-agent', version: '0.1.0' });
   const transport = new StreamableHTTPClientTransport(new URL(mcpEndpoint), {
     requestInit: {
@@ -340,42 +343,60 @@ export async function runGenieTurn(params: {
   try {
     for (let i = 0; i < modelCandidates.length; i++) {
       const candidate = modelCandidates[i]!;
-      let emittedText = false;
-      try {
-        const result = streamText({
-          model: candidate.model,
-          system: `${SYSTEM_PROMPT}\n\n${contextBlock}`,
-          messages: [...historyMessages, { role: 'user', content: params.message }],
-          tools,
-          stopWhen: stepCountIs(8),
-        });
+      const maxAttempts = i === 0 ? 2 : 1; // Retry primary once before switching to fallback.
+      let succeeded = false;
 
-        let turnText = '';
-        for await (const delta of result.textStream) {
-          if (delta) {
-            emittedText = true;
-            turnText += delta;
-            emit({ event: 'text_delta', data: { text: delta } });
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        let emittedText = false;
+        try {
+          const result = streamText({
+            model: candidate.model,
+            system: `${SYSTEM_PROMPT}\n\n${contextBlock}`,
+            messages: [...historyMessages, { role: 'user', content: params.message }],
+            tools,
+            stopWhen: stepCountIs(8),
+            abortSignal: AbortSignal.timeout(25000),
+          });
+
+          let turnText = '';
+          for await (const delta of result.textStream) {
+            if (delta) {
+              emittedText = true;
+              turnText += delta;
+              emit({ event: 'text_delta', data: { text: delta } });
+            }
+          }
+          finalText = turnText.trim();
+          lastError = null;
+          succeeded = true;
+          break;
+        } catch (err) {
+          lastError = err;
+          if (emittedText) {
+            succeeded = true;
+            break;
           }
         }
-        finalText = turnText.trim();
-        lastError = null;
-        break;
-      } catch (err) {
-        lastError = err;
-        // Only fall back if nothing was streamed to the user yet.
-        if (emittedText || i === modelCandidates.length - 1) {
-          break;
-        }
       }
+
+      if (succeeded) break;
     }
 
     if (lastError) {
       const msg = lastError instanceof Error ? lastError.message : 'Agent error';
       emit({ event: 'error', data: { code: 'LLM_ERROR', message: msg } });
+      if (!finalText) {
+        const apology =
+          "Sorry, I'm having trouble reaching the AI service right now. Your cart is safe — please try again in a moment.";
+        finalText = apology;
+        emit({ event: 'text_delta', data: { text: apology } });
+      }
     }
   } finally {
     await mcpClient.close().catch(() => {});
+    if (ephemeralTokenId) {
+      await revokeApiToken(db, userId, ephemeralTokenId).catch(() => {});
+    }
   }
 
   await updateChatSessionState(db, sessionId, state);

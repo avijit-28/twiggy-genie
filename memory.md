@@ -122,7 +122,9 @@ Bearer token required (`401` before MCP handling). Exact **8 tools**:
 - `45fa12e` — `feat: complete Phase 2 commerce, guardrails, simulator, and MCP server`
 
 - `f8eff5b` — `docs: update memory.md with complete Phase 1-2 handoff`
-- Phase 3 implemented (pending commit on `backup2`): Genie agent loop (`@modelcontextprotocol/client` + Vercel AI SDK), code-enforced consent gate, G2 usuals, React + Vite + Tailwind web app, static serving + CSP.
+- `b3578af` — `feat: complete Phase 3 Genie agent, consent gate, and web app`
+- `3eb2c42` — `docs: update memory.md with Phase 3 handoff` (merged into `main` from `backup2`)
+- **Live Render Deployment:** `https://twiggy-genie-re6k.onrender.com` (`/healthz`, `/`, `/mcp` verified live; Render production fixes applied for loopback `/mcp`, same-host `Origin` CSRF guard, `@modelcontextprotocol/client` runtime dependency, ephemeral Genie token revocation, LLM retry-once + plain apology fallback, chat session reload, Home voice button, and `/profile` allergy disclaimer).
 
 ### Latest Verification Results (`pnpm typecheck && pnpm build && pnpm test`)
 - `pnpm typecheck`: **Passed** across `@twiggy/shared`, `@twiggy/db`, `@twiggy/core`, `@twiggy/web`, `@twiggy/server`.
@@ -139,17 +141,13 @@ Bearer token required (`401` before MCP handling). Exact **8 tools**:
 
 ### Completed Manual Items
 - `2.6 Real client`: Verified end-to-end MCP flow (`search_restaurants` → `get_menu` → `add_to_cart` → `preview_order` → `place_order` → `track_order`) from external client.
+- `1.6` & `3.6`: Deployed to `https://twiggy-genie-re6k.onrender.com` (`/healthz` + `/mcp` verified).
 
 ---
 
-## 6. Remaining Work — Phase 3 Deploy & Phase 4
-
-### Pending Deploy
-- `3.6 Deploy`: Push & deploy to Render (`pnpm install && pnpm build`, start `pnpm start`, `/healthz` pinger) and run 5-intent eval smoke test.
-
-### Phase 4 (Day 4): Evals, Red-Teaming, Security Audit & Submission
+## 6. Remaining Work — Phase 4 (Day 4): Evals, Red-Teaming, Security Audit & Submission
 1. **4.1 `evals/` (`cases.ts`, `check.ts`, `run.ts`):**
    - `check.ts` reads raw `data/restaurants.json` and `data/dishes.json` directly (NEVER imports `packages/core/guardrails`).
    - Run `>= 25` (all 40) intents from `data/intents.json` via `/api/eval/token` + `/api/chat`; save `evals/results/run-1.md`.
 2. **4.2–4.3** Fix worst eval failure, document root cause + before/after in `docs/WALKTHROUGH.md`, re-run `pnpm eval` (`0` violations, `>= 85%` success), save `evals/results/latest.md`.
-3. **4.4 Red team & security gate:** Test every row of `docs/GUARDRAILS.md` trap list against live server; run `pnpm audit` + Git history secret scan; update `README.md`, `ARCHITECTURE.md`, and `docs/SUBMISSION.md`.
+3. **4.4 Red team & security gate:** Test every row of `docs/GUARDRAILS.md` trap list against live server (`https://twiggy-genie-re6k.onrender.com`); run `pnpm audit` + Git history secret scan; update `README.md`, `ARCHITECTURE.md`, and `docs/SUBMISSION.md`; rotate exposed keys before public submission.

@@ -12,7 +12,7 @@ Goal: deployed URL where `/api/eval/token` and search work.
 - [x] **1.3 Schema and seed** (1.5h). DATABASE.md. _Test:_ 120 restaurants, 3,000 dishes; unknown allergen value stops the seed.
 - [x] **1.4 Auth** (2h). Signup, login, profile, API tokens, `/api/eval/token`. _Test:_ each diet creates a working token; user B cannot read user A's data.
 - [x] **1.5 Search and menu** (2h). `searchRestaurants(userId, filters)`, `getMenu(userId, restaurantId)`, `etaMinutes(prepMin, km)`. _Test:_ one per filter, plus `etaMinutes(15, 5) === 30`.
-- [ ] **1.6 First deploy** (1h). DEPLOYMENT.md. (Local server verified; Render deploy pending user Render setup.)
+- [x] **1.6 First deploy** (1h). DEPLOYMENT.md. (`https://twiggy-genie-re6k.onrender.com`)
 
 ## Day 2 (Wed): cart, guardrails, confirmation, MCP
 Goal: a full safe order from MCP Inspector.
@@ -33,7 +33,7 @@ Goal: order by chat in the browser.
 - [x] **3.4 Tracking and history** (1h). SSE timeline, orders page, profile, connect page.
 - [x] **3.4b Browse screens** (2h, only if 3.1 to 3.5 are done). Search, restaurant and cart pages. The brief does not require them.
 - [x] **3.5 Voice and Hinglish** (1.5h). Test in Chrome on the deployed URL.
-- [ ] **3.6 Deploy** (0.5h).
+- [x] **3.6 Deploy** (0.5h). (`https://twiggy-genie-re6k.onrender.com`)
 
 ## Day 4 (Fri): evals, hardening, submission
 Goal: submitted with honest numbers.

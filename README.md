@@ -2,14 +2,14 @@
 
 Order food from any AI assistant over MCP, or from Genie, Twiggy's own web chat.
 
-> Status: **planning**. Sections marked _fill in_ must hold real values before submission.
+> Status: **Phase 3 deployed on Render** (Phase 4 evals & final audit next).
 
 ## Live links
 | What | URL |
 |---|---|
-| Web app | _fill in_ |
-| MCP endpoint | _fill in_`/mcp` |
-| Health | _fill in_`/healthz` |
+| Web app | https://twiggy-genie-re6k.onrender.com |
+| MCP endpoint | https://twiggy-genie-re6k.onrender.com/mcp |
+| Health | https://twiggy-genie-re6k.onrender.com/healthz |
 
 ## Get a test token
 ```bash

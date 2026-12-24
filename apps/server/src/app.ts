@@ -23,7 +23,7 @@ export function createAppWithSimulator(db: Db, env: AppEnv): {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
-  app.use(securityHeaders);
+  app.use(securityHeaders(env));
   app.use(express.json({ limit: '32kb' }));
   app.use(cookieParser());
   app.use(originGuard(env));

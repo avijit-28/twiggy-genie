@@ -25,6 +25,7 @@ import {
 } from '@twiggy/shared';
 import type { AppEnv } from '../env.js';
 import { extractBearerToken } from '../middleware/auth.js';
+import { isAllowedOrigin } from '../middleware/security.js';
 import type { OrderSimulator } from '../sim/simulator.js';
 
 function formatToolError(err: unknown) {
@@ -408,8 +409,7 @@ export function createMcpHandler(db: Db, env: AppEnv, simulator?: OrderSimulator
 
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const origin = req.header('origin');
-      if (origin && !allowedOrigins.has(origin)) {
+      if (!isAllowedOrigin(req, allowedOrigins)) {
         res.status(403).json({
           code: 'UNAUTHORIZED',
           message: 'Origin not allowed for MCP endpoint.',

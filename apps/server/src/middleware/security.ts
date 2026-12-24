@@ -3,17 +3,40 @@ import { ZodError } from 'zod';
 import { AppError } from '@twiggy/shared';
 import type { AppEnv } from '../env.js';
 
-export function securityHeaders(_req: Request, res: Response, next: NextFunction) {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), geolocation=()');
-  res.setHeader(
-    'Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-  );
-  res.setHeader('X-Powered-By', 'Twiggy-Genie');
-  next();
+export function securityHeaders(env?: AppEnv) {
+  return (_req: Request, res: Response, next: NextFunction) => {
+    if (env?.NODE_ENV === 'production') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), geolocation=()');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    );
+    res.setHeader('X-Powered-By', 'Twiggy-Genie');
+    next();
+  };
+}
+
+export function isAllowedOrigin(req: Request, allowed: Set<string>): boolean {
+  const origin = req.header('origin');
+  if (!origin) return true;
+  if (allowed.has(origin)) return true;
+
+  try {
+    const originHost = new URL(origin).host;
+    const reqHost = req.header('x-forwarded-host')?.split(',')[0]?.trim() || req.header('host');
+    if (originHost && reqHost && originHost === reqHost) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
 }
 
 export function originGuard(env: AppEnv) {
@@ -37,8 +60,7 @@ export function originGuard(env: AppEnv) {
       return;
     }
 
-    const origin = req.header('origin');
-    if (origin && !allowed.has(origin)) {
+    if (!isAllowedOrigin(req, allowed)) {
       res.status(403).json({
         code: 'UNAUTHORIZED',
         message: 'Cross-origin request denied.',
