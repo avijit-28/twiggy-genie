@@ -14,7 +14,9 @@ export function getDb(databaseUrl = process.env.DATABASE_URL) {
     clientInstance = postgres(databaseUrl, {
       max: 10,
       idle_timeout: 20,
+      max_lifetime: 300,
       connect_timeout: 15,
+      prepare: false,
       ssl: databaseUrl.includes('localhost') || databaseUrl.includes('127.0.0.1') ? false : 'require',
     });
     dbInstance = drizzle(clientInstance, { schema });
