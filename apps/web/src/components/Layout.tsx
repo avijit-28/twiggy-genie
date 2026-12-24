@@ -5,10 +5,29 @@ import {
   Package,
   Search,
   ShoppingCart,
-  Sparkles,
   User,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
+
+function GenieIcon({ className = 'h-5 w-5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      {/* Topknot */}
+      <path d="M31 12c-1.5-4.5 1-8.5 5-9.5-1.5 2.5-1 5 2 6.5-2.5 1-4.5 2.2-7 3z" />
+      {/* Head & Ears */}
+      <ellipse cx="30" cy="18" rx="5.5" ry="6.2" />
+      {/* Shoulders & Crossed Arms */}
+      <path d="M18 30c0-5 5.5-8 12-8s12 3 12 8c0 3.2-2.8 5.2-6.5 5.5-4.5-3.2-9-3.5-13.5-2 3.8 1.4 7.5 3.2 10.5 5.2-6.5 1.2-14.5-1.5-14.5-8.7z" />
+      {/* Torso & Swirling Genie Tail */}
+      <path d="M22 36.5c3.5 1 7.8 1.2 11.8.4 1.8-.4 3.5-1.1 4.7-2.2-1.2 6.8-4.5 12.3-1 16.5 2.6 3.1 7.2 4.3 11.5 6.8 2 1.2 3 3.2 2.2 5-1-2.5-3.2-3.4-6.2-3.8-8.2-1-17.8-4.2-21.5-11.5-1.8-3.6-1.9-7.6-1.5-11.2z" />
+    </svg>
+  );
+}
 
 const TOP_NAV = [
   { to: '/', label: 'Home' },
@@ -20,7 +39,7 @@ const TOP_NAV = [
 
 const MOBILE_TABS = [
   { to: '/', label: 'Home', icon: Home },
-  { to: '/genie', label: 'Genie', icon: Sparkles },
+  { to: '/genie', label: 'Genie', icon: GenieIcon },
   { to: '/orders', label: 'Orders', icon: Package },
   { to: '/profile', label: 'Profile', icon: User },
 ];
