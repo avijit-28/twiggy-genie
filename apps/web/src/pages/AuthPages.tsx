@@ -49,7 +49,7 @@ export function LoginPage() {
       </div>
 
       <div className="flex items-start md:items-center justify-center p-5 sm:p-10 pt-6">
-        <div className="w-full max-w-sm space-y-6">
+        <div className="w-full max-w-sm space-y-6 animate-page-enter">
           <div>
             <Link
               to="/"
@@ -167,7 +167,7 @@ export function SignupPage() {
       </div>
 
       <div className="flex items-start md:items-center justify-center p-5 sm:p-10 pt-6">
-        <div className="w-full max-w-sm space-y-6">
+        <div className="w-full max-w-sm space-y-6 animate-page-enter">
           <div>
             <Link
               to="/"

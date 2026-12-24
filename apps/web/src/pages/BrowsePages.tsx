@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Check, ShieldCheck, Star } from 'lucide-react';
 import { CartPanel } from '../components/CartPanel';
 import { Layout } from '../components/Layout';
+import { RevealOnScroll } from '../components/RevealOnScroll';
 import { VegMark } from '../components/VegMark';
 import {
   apiFetch,
@@ -12,51 +13,6 @@ import {
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { getFoodImage } from '../lib/foodImage';
-
-function RevealOnScroll({
-  children,
-  delayMs = 0,
-  className = '',
-}: {
-  children: React.ReactNode;
-  delayMs?: number;
-  className?: string;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      style={{ transitionDelay: `${delayMs}ms` }}
-      className={`transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-        visible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-6 scale-[0.98]'
-      } ${className}`}
-    >
-      {children}
-    </div>
-  );
-}
 
 export function DiscoverySection({ initialQuery = '' }: { initialQuery?: string }) {
   const [query, setQuery] = useState(initialQuery);
@@ -362,11 +318,9 @@ export function RestaurantPage() {
               )}
 
               <div className="grid sm:grid-cols-2 gap-3">
-                {menu.dishes.map((dish) => (
-                  <div
-                    key={dish.id}
-                    className="rounded-2xl bg-white border border-[#F0E3D8] p-3 flex items-center justify-between gap-3 shadow-sm"
-                  >
+                {menu.dishes.map((dish, idx) => (
+                  <RevealOnScroll key={dish.id} delayMs={Math.min(idx % 2, 1) * 60}>
+                    <div className="rounded-2xl bg-white border border-[#F0E3D8] p-3 flex items-center justify-between gap-3 shadow-sm card-lift">
                     <div className="flex items-center gap-3 min-w-0">
                       <img
                         src={getFoodImage(dish.name, menu.restaurant.cuisines[0])}
@@ -395,7 +349,8 @@ export function RestaurantPage() {
                     >
                       Add
                     </button>
-                  </div>
+                    </div>
+                  </RevealOnScroll>
                 ))}
               </div>
 

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Mic, Search } from 'lucide-react';
 import { BrandWordmark } from '../components/Layout';
+import { RevealOnScroll } from '../components/RevealOnScroll';
 import { VegMark } from '../components/VegMark';
 
 const HOW_IT_WORKS = [
@@ -75,7 +76,7 @@ export function LandingPage() {
           }}
         />
         <div className="relative max-w-[1160px] mx-auto px-4 lg:px-8 py-14 lg:py-20">
-          <div className="max-w-lg space-y-5">
+          <div className="max-w-lg space-y-5 animate-hero-enter">
             <h1 className="font-serif-brand text-3xl lg:text-5xl leading-tight">
               Tell Genie what you want to eat
             </h1>
@@ -126,14 +127,13 @@ export function LandingPage() {
       <section className="max-w-[1160px] mx-auto w-full px-4 lg:px-8 py-12 space-y-5">
         <h2 className="font-serif-brand text-2xl text-[#1F1512]">How it works</h2>
         <div className="grid md:grid-cols-3 gap-4">
-          {HOW_IT_WORKS.map((step) => (
-            <div
-              key={step.title}
-              className="rounded-2xl bg-white border border-[#F0E3D8] p-5 shadow-sm card-lift"
-            >
-              <h3 className="font-semibold text-sm text-[#1F1512]">{step.title}</h3>
-              <p className="text-xs text-[#75665F] mt-1.5 leading-relaxed">{step.desc}</p>
-            </div>
+          {HOW_IT_WORKS.map((step, idx) => (
+            <RevealOnScroll key={step.title} delayMs={idx * 80}>
+              <div className="rounded-2xl bg-white border border-[#F0E3D8] p-5 shadow-sm card-lift h-full">
+                <h3 className="font-semibold text-sm text-[#1F1512]">{step.title}</h3>
+                <p className="text-xs text-[#75665F] mt-1.5 leading-relaxed">{step.desc}</p>
+              </div>
+            </RevealOnScroll>
           ))}
         </div>
       </section>
@@ -142,43 +142,42 @@ export function LandingPage() {
       <section className="max-w-[1160px] mx-auto w-full px-4 lg:px-8 pb-14 space-y-5">
         <h2 className="font-serif-brand text-2xl text-[#1F1512]">Popular dishes</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {POPULAR_DISHES.map((dish) => (
-            <div
-              key={dish.name}
-              className="rounded-2xl bg-white border border-[#F0E3D8] overflow-hidden shadow-sm flex flex-col card-lift"
-            >
-              <div className="h-36 overflow-hidden">
-                <img
-                  src={dish.image}
-                  alt={dish.name}
-                  className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
-                />
-              </div>
-              <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                <div className="flex items-center gap-1.5">
-                  <VegMark dietClass="veg" />
-                  <span className="font-semibold text-sm text-[#1F1512] truncate">
-                    {dish.name}
-                  </span>
+          {POPULAR_DISHES.map((dish, idx) => (
+            <RevealOnScroll key={dish.name} delayMs={idx * 70}>
+              <div className="rounded-2xl bg-white border border-[#F0E3D8] overflow-hidden shadow-sm flex flex-col h-full card-lift">
+                <div className="h-36 overflow-hidden">
+                  <img
+                    src={dish.image}
+                    alt={dish.name}
+                    className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+                  />
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-sm text-[#1F1512]">₹{dish.price}</span>
-                  <Link
-                    to="/login"
-                    className="rounded-full bg-[#F4600C] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#d95308] transition-colors"
-                  >
-                    Log in to order
-                  </Link>
+                <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <VegMark dietClass="veg" />
+                    <span className="font-semibold text-sm text-[#1F1512] truncate">
+                      {dish.name}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-sm text-[#1F1512]">₹{dish.price}</span>
+                    <Link
+                      to="/login"
+                      className="rounded-full bg-[#F4600C] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#d95308] transition-colors"
+                    >
+                      Log in to order
+                    </Link>
+                  </div>
                 </div>
               </div>
-            </div>
+            </RevealOnScroll>
           ))}
         </div>
       </section>
 
       {/* Order from your own AI assistant */}
       <section className="bg-[#1B1411] text-white py-14">
-        <div className="max-w-[1160px] mx-auto px-4 lg:px-8 grid md:grid-cols-2 gap-8 items-center">
+        <RevealOnScroll className="max-w-[1160px] mx-auto px-4 lg:px-8 grid md:grid-cols-2 gap-8 items-center">
           <div className="space-y-4">
             <h2 className="font-serif-brand text-2xl lg:text-3xl leading-snug">
               Order from your own AI assistant
@@ -201,18 +200,20 @@ export function LandingPage() {
             <div>Shall I place it?</div>
             <div className="text-[#F4600C] font-semibold mt-1">You: yes</div>
           </div>
-        </div>
+        </RevealOnScroll>
       </section>
 
       {/* Hungry CTA */}
       <section className="max-w-[1160px] mx-auto w-full px-4 lg:px-8 py-14 text-center space-y-4">
-        <h2 className="font-serif-brand text-3xl text-[#1F1512]">Hungry?</h2>
-        <Link
-          to="/signup"
-          className="inline-block rounded-full bg-[#F4600C] px-7 py-3 text-sm font-semibold text-white hover:bg-[#d95308] transition-colors"
-        >
-          Create your account
-        </Link>
+        <RevealOnScroll className="space-y-4">
+          <h2 className="font-serif-brand text-3xl text-[#1F1512]">Hungry?</h2>
+          <Link
+            to="/signup"
+            className="inline-block rounded-full bg-[#F4600C] px-7 py-3 text-sm font-semibold text-white hover:bg-[#d95308] transition-colors"
+          >
+            Create your account
+          </Link>
+        </RevealOnScroll>
       </section>
 
       {/* Footer */}

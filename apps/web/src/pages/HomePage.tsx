@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mic } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { RevealOnScroll } from '../components/RevealOnScroll';
 import { VegMark } from '../components/VegMark';
 import { DiscoverySection } from './BrowsePages';
 import {
@@ -127,7 +128,7 @@ export function HomePage() {
         />
 
         <div className="relative max-w-[1280px] mx-auto px-4 lg:px-8 py-12 lg:py-16">
-          <div className="max-w-lg space-y-5">
+          <div className="max-w-lg space-y-5 animate-hero-enter">
             <h1 className="font-serif-brand text-3xl lg:text-4xl leading-tight">
               What are you craving today?
             </h1>
@@ -213,47 +214,46 @@ export function HomePage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {bestSellerDishes.map((dish) => (
-              <div
-                key={dish.id}
-                className="rounded-2xl bg-white border border-[#F0E3D8] overflow-hidden shadow-sm flex flex-col card-lift"
-              >
-                <Link to={`/restaurants/${dish.restaurantId}`} className="block h-36 overflow-hidden">
-                  <img
-                    src={getFoodImage(dish.name, dish.cuisine)}
-                    alt={dish.name}
-                    className="h-full w-full object-cover hover:scale-105 transition-transform"
-                  />
-                </Link>
-                <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <VegMark dietClass={dish.diet_class} />
-                      <Link
-                        to={`/restaurants/${dish.restaurantId}`}
-                        className="font-semibold text-sm text-[#1F1512] truncate hover:text-[#F4600C]"
-                      >
-                        {dish.name}
-                      </Link>
+            {bestSellerDishes.map((dish, idx) => (
+              <RevealOnScroll key={dish.id} delayMs={idx * 65}>
+                <div className="rounded-2xl bg-white border border-[#F0E3D8] overflow-hidden shadow-sm flex flex-col h-full card-lift">
+                  <Link to={`/restaurants/${dish.restaurantId}`} className="block h-36 overflow-hidden">
+                    <img
+                      src={getFoodImage(dish.name, dish.cuisine)}
+                      alt={dish.name}
+                      className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+                    />
+                  </Link>
+                  <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <VegMark dietClass={dish.diet_class} />
+                        <Link
+                          to={`/restaurants/${dish.restaurantId}`}
+                          className="font-semibold text-sm text-[#1F1512] truncate hover:text-[#F4600C]"
+                        >
+                          {dish.name}
+                        </Link>
+                      </div>
+                      <div className="text-xs text-[#75665F] mt-0.5 truncate">
+                        {dish.restaurantName}
+                      </div>
                     </div>
-                    <div className="text-xs text-[#75665F] mt-0.5 truncate">
-                      {dish.restaurantName}
-                    </div>
-                  </div>
 
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-[#1F1512]">₹{dish.price}</span>
-                    <button
-                      type="button"
-                      disabled={busyId === dish.id}
-                      onClick={() => void addDish(dish.id)}
-                      className="rounded-full border border-[#F4600C] px-4 py-1 text-xs font-semibold text-[#F4600C] hover:bg-[#F4600C] hover:text-white transition-colors"
-                    >
-                      Add
-                    </button>
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-sm text-[#1F1512]">₹{dish.price}</span>
+                      <button
+                        type="button"
+                        disabled={busyId === dish.id}
+                        onClick={() => void addDish(dish.id)}
+                        className="rounded-full border border-[#F4600C] px-4 py-1 text-xs font-semibold text-[#F4600C] hover:bg-[#F4600C] hover:text-white transition-colors"
+                      >
+                        Add
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </RevealOnScroll>
             ))}
           </div>
         )}

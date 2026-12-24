@@ -265,8 +265,9 @@ export function ConnectPage() {
           <h1 className="font-serif-brand text-2xl text-[#1F1512]">Connect your assistant</h1>
 
           <div className="rounded-2xl bg-[#FFFDF9] border border-[#F0E3D8] p-4 flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-[#1E8E4A]/10 text-[#1E8E4A] flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-[#1E8E4A]/10 text-[#1E8E4A] flex items-center justify-center shrink-0 relative">
               <ShieldCheck className="h-5 w-5" />
+              <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#1E8E4A] animate-pulse" />
             </div>
             <div>
               <div className="text-sm font-semibold text-[#1F1512]">MCP server online</div>

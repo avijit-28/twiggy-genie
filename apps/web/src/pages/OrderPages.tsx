@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { RevealOnScroll } from '../components/RevealOnScroll';
 import {
   apiFetch,
   formatOrderStatus,
@@ -86,11 +87,9 @@ export function OrdersPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {filtered.map((ord) => (
-              <div
-                key={ord.order_id}
-                className="rounded-2xl bg-white border border-[#F0E3D8] p-3.5 sm:p-4 shadow-sm flex items-center justify-between gap-3 card-lift"
-              >
+            {filtered.map((ord, idx) => (
+              <RevealOnScroll key={ord.order_id} delayMs={Math.min(idx, 5) * 50}>
+                <div className="rounded-2xl bg-white border border-[#F0E3D8] p-3.5 sm:p-4 shadow-sm flex items-center justify-between gap-3 card-lift">
                 <div className="flex items-center gap-3 min-w-0">
                   <img
                     src={getFoodImage(ord.restaurant.name)}
@@ -117,7 +116,8 @@ export function OrdersPage() {
                     Track
                   </Link>
                 </div>
-              </div>
+                </div>
+              </RevealOnScroll>
             ))}
           </div>
         )}
@@ -239,7 +239,7 @@ export function OrderDetailPage() {
                       >
                         {step.completed && !isCurrent && <Check className="h-3.5 w-3.5" />}
                         {isCurrent && (
-                          <span className="h-2.5 w-2.5 rounded-full bg-[#F4600C]" />
+                          <span className="h-2.5 w-2.5 rounded-full bg-[#F4600C] animate-pulse" />
                         )}
                       </span>
                       <div>
@@ -299,6 +299,7 @@ export function OrderDetailPage() {
                     fill="#F4600C"
                     stroke="#FFF8F1"
                     strokeWidth="3"
+                    style={{ transition: 'cx 0.7s ease-out, cy 0.7s ease-out' }}
                   />
                 </svg>
               </div>
