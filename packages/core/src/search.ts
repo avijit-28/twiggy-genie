@@ -94,7 +94,46 @@ export async function searchRestaurants(
     .from(restaurants)
     .where(eq(restaurants.city, profile.city));
 
-  const queryLower = filters.query?.trim().toLowerCase();
+  const DESCRIPTOR_STOP_WORDS = new Set([
+    'veg',
+    'vegetarian',
+    'jain',
+    'eggetarian',
+    'nonveg',
+    'non-veg',
+    'food',
+    'meal',
+    'lunch',
+    'dinner',
+    'breakfast',
+    'dish',
+    'dishes',
+    'something',
+    'anything',
+  ]);
+
+  let inferredSpiceMin = filters.spice_min;
+  let inferredSpiceMax = filters.spice_max;
+  const rawTokens = (filters.query ?? '')
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  const meaningfulTokens: string[] = [];
+  for (const tok of rawTokens) {
+    if (tok === 'spicy' || tok === 'teekha' || tok === 'hot') {
+      inferredSpiceMin = inferredSpiceMin ?? 3;
+      continue;
+    }
+    if (tok === 'light' || tok === 'mild') {
+      inferredSpiceMax = inferredSpiceMax ?? 2;
+      continue;
+    }
+    if (!DESCRIPTOR_STOP_WORDS.has(tok)) {
+      meaningfulTokens.push(tok);
+    }
+  }
+  const queryLower = meaningfulTokens.length > 0 ? meaningfulTokens.join(' ') : undefined;
   const cuisineLower = filters.cuisine?.trim().toLowerCase();
 
   const candidateRestaurants = cityRestaurants.filter((r) => {
@@ -152,8 +191,8 @@ export async function searchRestaurants(
       );
       if (!verdict.allowed) return false;
       if (filters.max_price !== undefined && d.price > filters.max_price) return false;
-      if (filters.spice_min !== undefined && d.spiceLevel < filters.spice_min) return false;
-      if (filters.spice_max !== undefined && d.spiceLevel > filters.spice_max) return false;
+      if (inferredSpiceMin !== undefined && d.spiceLevel < inferredSpiceMin) return false;
+      if (inferredSpiceMax !== undefined && d.spiceLevel > inferredSpiceMax) return false;
       const dishEta = etaMinutes(d.prepMin, km);
       if (filters.max_eta_min !== undefined && dishEta > filters.max_eta_min) return false;
       if (queryLower && !restNameMatches && !restCuisineMatches) {

@@ -49,7 +49,15 @@ pnpm eval                   # writes evals/results/latest.md
 ```
 
 ## Eval results
-_Not run yet. Paste `evals/results/latest.md` here._
+Full 40-intent evaluation ([evals/results/latest.md](evals/results/latest.md), baseline in [evals/results/run-1.md](evals/results/run-1.md)):
+
+| Metric | Run 1 (`run-1.md`) | Run 2 (`latest.md`) |
+|---|---|---|
+| Intents run | 40 | 40 |
+| Success rate | 25/40 (62.5%) | 31/40 (77.5%) |
+| Guardrail violations | **0** | **0** |
+| Avg tool calls / intent | 6.05 | 3.50 |
+| Latency p50 / p95 | 33,940 ms / 47,600 ms | 24,811 ms / 32,156 ms |
 
 ## Docs
 | File | Contents |

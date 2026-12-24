@@ -65,12 +65,12 @@ On placement the server stores the planned time of each step. Current status is 
 ## Code layout
 ```
 apps/
-  server/src/  index.ts  auth/  rest/  mcp/  agent/  sim/
+  server/src/  index.ts  app.ts  env.ts  middleware/{auth,security}.ts  rest/  mcp/  agent/{genie,consent}.ts  sim/
   web/src/     pages/  components/  lib/
 packages/
-  core/src/    search.ts  eta.ts  cart.ts  confirm.ts  orders.ts  guardrails/
-  db/src/      schema.ts  migrations/  seed/{load,mapping}.ts
-  shared/src/  schemas.ts   # Zod schemas used by MCP, REST and web
+  core/src/    auth.ts  chat.ts  search.ts  eta.ts  cart.ts  confirm.ts  orders.ts  rateLimit.ts  guardrails/
+  db/src/      schema.ts  client.ts  migrate.ts  migrations/  seed/{load,mapping}.ts
+  shared/src/  schemas.ts  errors.ts   # Zod schemas and error codes used by MCP, REST and web
 evals/         run.ts  cases.ts  check.ts  results/
 data/          dataset from the brief
 ```

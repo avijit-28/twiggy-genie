@@ -87,7 +87,9 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return;
   }
 
-  console.error('Unhandled error:', err instanceof Error ? err.message : 'Unknown error');
+  const cause = err instanceof Error && 'cause' in err ? (err as { cause?: unknown }).cause : undefined;
+  const causeMsg = cause instanceof Error ? `${cause.name}: ${cause.message}` : cause ? String(cause) : '';
+  console.error('Unhandled error:', err instanceof Error ? err.message : 'Unknown error', causeMsg);
   res.status(500).json({
     code: 'VALIDATION_ERROR',
     message: 'An unexpected server error occurred.',

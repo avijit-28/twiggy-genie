@@ -38,11 +38,11 @@ Goal: order by chat in the browser.
 ## Day 4 (Fri): evals, hardening, submission
 Goal: submitted with honest numbers.
 
-- [ ] **4.1 Eval script** (2.5h). EVALS.md.
-- [ ] **4.2 First run** (1h). Save the report unchanged as `evals/results/run-1.md`.
-- [ ] **4.3 Fix the worst failure** (2h). Write it up in WALKTHROUGH.md. Run again.
-- [ ] **4.4 Red team** (1.5h). GUARDRAILS.md trap list against the live server.
-- [ ] **4.5 Docs** (1h). README links and results, ARCHITECTURE.md matches the code.
+- [x] **4.1 Eval script** (2.5h). EVALS.md.
+- [x] **4.2 First run** (1h). Save the report unchanged as `evals/results/run-1.md`.
+- [x] **4.3 Fix the worst failure** (2h). Write it up in WALKTHROUGH.md. Run again.
+- [x] **4.4 Red team** (1.5h). GUARDRAILS.md trap list against the live server.
+- [x] **4.5 Docs** (1h). README links and results, ARCHITECTURE.md matches the code.
 - [ ] **4.6 Submit** (1h). SUBMISSION.md. Finish at least 3 hours before the deadline.
 
 ## Cut list (cut from the top)

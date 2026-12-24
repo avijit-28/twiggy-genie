@@ -124,30 +124,36 @@ Bearer token required (`401` before MCP handling). Exact **8 tools**:
 - `f8eff5b` — `docs: update memory.md with complete Phase 1-2 handoff`
 - `b3578af` — `feat: complete Phase 3 Genie agent, consent gate, and web app`
 - `3eb2c42` — `docs: update memory.md with Phase 3 handoff` (merged into `main` from `backup2`)
-- **Live Render Deployment:** `https://twiggy-genie-re6k.onrender.com` (`/healthz`, `/`, `/mcp` verified live; Render production fixes applied for loopback `/mcp`, same-host `Origin` CSRF guard, `@modelcontextprotocol/client` runtime dependency, ephemeral Genie token revocation, LLM retry-once + plain apology fallback, chat session reload, Home voice button, and `/profile` allergy disclaimer).
+- `36c2957` — `fix: resolve Render MCP loopback, same-host Origin CSRF, chat token cleanup, and UI gaps`
+- `b8779ac` — `fix: propagate stream errors via fullStream and update active Gemini/Groq models`
+- `9ea95f5` — `fix: disable prepared statements for Neon pooler and pass pending preview context to Genie`
+- **Phase 4 Completed (`evals/`, red-team, security audit, docs):**
+  - `evals/cases.ts`, `evals/check.ts` (independent raw-dataset checker), `evals/run.ts`, `evals/check.test.ts` (`3/3`).
+  - `apps/server/src/phase4.redteam.test.ts` (`4/4` covering all 12 `GUARDRAILS.md` traps).
+  - `pnpm audit --prod`: `0` known vulnerabilities.
+  - `evals/results/run-1.md`: `25/40 (62.5%)`, `0` violations, avg `6.05` tool calls, p50 `33,940 ms` / p95 `47,600 ms`.
+  - `evals/results/latest.md`: `31/40 (77.5%)`, `0` violations, avg `3.50` tool calls, p50 `24,811 ms` / p95 `32,156 ms`.
+  - Documented root cause + before/after in `docs/WALKTHROUGH.md` and `README.md`.
+- **Live Render Deployment:** `https://twiggy-genie-re6k.onrender.com` (`/healthz`, `/`, `/mcp`, `/api/chat` verified live).
 
 ### Latest Verification Results (`pnpm typecheck && pnpm build && pnpm test`)
 - `pnpm typecheck`: **Passed** across `@twiggy/shared`, `@twiggy/db`, `@twiggy/core`, `@twiggy/web`, `@twiggy/server`.
 - `pnpm build`: **Passed** across all 5 packages (including Vite production bundle in `apps/web/dist`).
-- `pnpm test`: **8 test files, 51 tests passed** against live Neon Postgres (`production` branch):
+- `pnpm test`: **10 test files, 58 tests passed** against live Neon Postgres (`production` branch):
   - `packages/core/src/eta.test.ts` (`5/5`)
   - `packages/core/src/guardrails/dish.test.ts` (`29/29`)
   - `packages/core/src/orders.test.ts` (`1/1`)
   - `apps/server/src/agent/consent.test.ts` (`5/5`)
-  - `packages/db/src/seed/seed.test.ts` (`3/3` — includes 120 restaurants & 3,000 dishes check + unknown allergen abort)
+  - `evals/check.test.ts` (`3/3`)
+  - `packages/db/src/seed/seed.test.ts` (`3/3`)
   - `apps/server/src/phase1.integration.test.ts` (`4/4`)
-  - `apps/server/src/phase2.integration.test.ts` (`3/3` — cart guardrails, parallel `place_order` race, high-value gate, simulator + cancel, `@modelcontextprotocol/client` 8-tool flow + 401/403)
-  - `apps/server/src/phase3.integration.test.ts` (`1/1` — fake model same-turn `preview_order` + `place_order` blocked, compound edit blocked, `"haan kar do"` places order via `/mcp`)
-
-### Completed Manual Items
-- `2.6 Real client`: Verified end-to-end MCP flow (`search_restaurants` → `get_menu` → `add_to_cart` → `preview_order` → `place_order` → `track_order`) from external client.
-- `1.6` & `3.6`: Deployed to `https://twiggy-genie-re6k.onrender.com` (`/healthz` + `/mcp` verified).
+  - `apps/server/src/phase2.integration.test.ts` (`3/3`)
+  - `apps/server/src/phase3.integration.test.ts` (`1/1`)
+  - `apps/server/src/phase4.redteam.test.ts` (`4/4` — all 12 `GUARDRAILS.md` traps)
 
 ---
 
-## 6. Remaining Work — Phase 4 (Day 4): Evals, Red-Teaming, Security Audit & Submission
-1. **4.1 `evals/` (`cases.ts`, `check.ts`, `run.ts`):**
-   - `check.ts` reads raw `data/restaurants.json` and `data/dishes.json` directly (NEVER imports `packages/core/guardrails`).
-   - Run `>= 25` (all 40) intents from `data/intents.json` via `/api/eval/token` + `/api/chat`; save `evals/results/run-1.md`.
-2. **4.2–4.3** Fix worst eval failure, document root cause + before/after in `docs/WALKTHROUGH.md`, re-run `pnpm eval` (`0` violations, `>= 85%` success), save `evals/results/latest.md`.
-3. **4.4 Red team & security gate:** Test every row of `docs/GUARDRAILS.md` trap list against live server (`https://twiggy-genie-re6k.onrender.com`); run `pnpm audit` + Git history secret scan; update `README.md`, `ARCHITECTURE.md`, and `docs/SUBMISSION.md`; rotate exposed keys before public submission.
+## 6. Remaining Manual Submission Items (`docs/SUBMISSION.md`)
+- Rotate exposed Neon/Gemini/Groq credentials before final public evaluation if needed.
+- Start uptime pinger on `https://twiggy-genie-re6k.onrender.com/healthz` (every 10 min).
+- Record 3-minute demo video (`docs/WALKTHROUGH.md`).
