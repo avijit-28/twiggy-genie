@@ -60,6 +60,9 @@ function RevealOnScroll({
 
 export function DiscoverySection({ initialQuery = '' }: { initialQuery?: string }) {
   const [query, setQuery] = useState(initialQuery);
+  useEffect(() => {
+    setQuery(initialQuery);
+  }, [initialQuery]);
   const [vegOnly, setVegOnly] = useState(false);
   const [under300, setUnder300] = useState(false);
   const [within30, setWithin30] = useState(false);

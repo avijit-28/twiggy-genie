@@ -50,6 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await apiFetch('/api/auth/logout', { method: 'POST' });
+    sessionStorage.removeItem('twiggy_genie_session');
     setUser(null);
     setProfile(null);
     setCart(null);
