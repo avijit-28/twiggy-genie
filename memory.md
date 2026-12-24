@@ -127,6 +127,7 @@ Bearer token required (`401` before MCP handling). Exact **8 tools**:
 - `36c2957` — `fix: resolve Render MCP loopback, same-host Origin CSRF, chat token cleanup, and UI gaps`
 - `b8779ac` — `fix: propagate stream errors via fullStream and update active Gemini/Groq models`
 - `9ea95f5` — `fix: disable prepared statements for Neon pooler and pass pending preview context to Genie`
+- `eee944e` — `feat: complete Phase 4 evals, red-team trap suite, security audit, and docs` (`origin/main` synced)
 - **Phase 4 Completed (`evals/`, red-team, security audit, docs):**
   - `evals/cases.ts`, `evals/check.ts` (independent raw-dataset checker), `evals/run.ts`, `evals/check.test.ts` (`3/3`).
   - `apps/server/src/phase4.redteam.test.ts` (`4/4` covering all 12 `GUARDRAILS.md` traps).
