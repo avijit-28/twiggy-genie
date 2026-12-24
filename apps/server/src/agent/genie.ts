@@ -54,11 +54,23 @@ function pickModelCandidates(env: AppEnv): Array<{ label: string; model: Languag
   if (env.GOOGLE_GENERATIVE_AI_API_KEY) {
     const google = createGoogleGenerativeAI({ apiKey: env.GOOGLE_GENERATIVE_AI_API_KEY });
     candidates.push({ label: `google:${env.LLM_MODEL}`, model: google(env.LLM_MODEL) });
+    if (env.LLM_MODEL !== 'gemini-3.5-flash-lite') {
+      candidates.push({
+        label: 'google:gemini-3.5-flash-lite',
+        model: google('gemini-3.5-flash-lite'),
+      });
+    }
   }
 
   if (env.GROQ_API_KEY) {
     const groq = createGroq({ apiKey: env.GROQ_API_KEY });
     candidates.push({ label: `groq:${env.FALLBACK_MODEL}`, model: groq(env.FALLBACK_MODEL) });
+    if (env.FALLBACK_MODEL !== 'qwen/qwen3.8-27b') {
+      candidates.push({
+        label: 'groq:qwen/qwen3.8-27b',
+        model: groq('qwen/qwen3.8-27b'),
+      });
+    }
   }
 
   return candidates;
@@ -359,11 +371,16 @@ export async function runGenieTurn(params: {
           });
 
           let turnText = '';
-          for await (const delta of result.textStream) {
-            if (delta) {
+          for await (const part of result.fullStream) {
+            if (part.type === 'error') {
+              throw part.error instanceof Error
+                ? part.error
+                : new Error(typeof part.error === 'string' ? part.error : 'LLM stream error');
+            }
+            if (part.type === 'text-delta' && part.text) {
               emittedText = true;
-              turnText += delta;
-              emit({ event: 'text_delta', data: { text: delta } });
+              turnText += part.text;
+              emit({ event: 'text_delta', data: { text: part.text } });
             }
           }
           finalText = turnText.trim();
