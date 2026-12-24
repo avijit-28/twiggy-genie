@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, KeyRound, Plus, Trash2 } from 'lucide-react';
+import { Check, Copy, LogOut, ShieldCheck } from 'lucide-react';
+import { AllergenSelector } from '../components/AllergenSelector';
 import { Layout } from '../components/Layout';
 import {
   apiFetch,
-  CANONICAL_ALLERGENS,
   CITIES,
   CITY_COORDS,
   DIETS,
@@ -12,7 +12,7 @@ import {
 import { useAuth } from '../lib/auth';
 
 export function ProfilePage() {
-  const { profile, refreshMe } = useAuth();
+  const { user, profile, refreshMe, logout } = useAuth();
   const [diet, setDiet] = useState<'veg' | 'jain' | 'eggetarian' | 'nonveg'>(
     profile?.diet ?? 'veg',
   );
@@ -34,11 +34,11 @@ export function ProfilePage() {
     }
   }, [profile]);
 
-  function toggleAllergen(a: string) {
-    setAllergens((prev) =>
-      prev.includes(a) ? prev.filter((item) => item !== a) : [...prev, a],
-    );
-  }
+  const initials = (user?.name ?? 'TG')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase() ?? '')
+    .join('');
 
   async function onSave(e: React.FormEvent) {
     e.preventDefault();
@@ -70,8 +70,27 @@ export function ProfilePage() {
 
   return (
     <Layout>
-      <div className="max-w-xl mx-auto w-full p-4 lg:p-8 space-y-6">
-        <h1 className="font-serif-brand text-2xl">Profile & Safety Guardrails</h1>
+      <div className="max-w-xl mx-auto w-full px-4 py-8 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-11 w-11 rounded-full bg-[#3B629D] text-white font-semibold flex items-center justify-center text-sm shrink-0">
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-serif-brand text-xl text-[#1F1512] truncate">{user?.name}</h1>
+              <p className="text-xs text-[#75665F] truncate">{user?.email}</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#F0E3D8] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#75665F] hover:text-[#1F1512] shrink-0"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Sign out</span>
+          </button>
+        </div>
 
         {error && (
           <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-700">
@@ -80,76 +99,43 @@ export function ProfilePage() {
         )}
         {saved && (
           <div className="rounded-xl bg-[#1E8E4A]/10 border border-[#1E8E4A]/30 p-3 text-xs text-[#1E8E4A] font-semibold">
-            Profile saved! Your guardrails are updated.
+            Preferences saved! Your guardrails are updated.
           </div>
         )}
 
         <form
           onSubmit={(e) => void onSave(e)}
-          className="rounded-2xl bg-white border border-[#F0E3D8] p-6 space-y-5"
+          className="rounded-2xl bg-white border border-[#F0E3D8] p-6 shadow-sm space-y-5"
         >
           <div>
             <span className="block text-xs font-semibold mb-2">Diet</span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-wrap gap-2">
               {DIETS.map((d) => (
                 <button
                   key={d.value}
                   type="button"
                   onClick={() => setDiet(d.value)}
-                  className={`rounded-xl border px-3 py-2 text-sm font-medium flex items-center justify-between ${
+                  className={`rounded-full px-4 py-1.5 text-xs font-medium border transition-colors ${
                     diet === d.value
-                      ? 'border-[#F4600C] bg-[#F4600C]/10 text-[#F4600C]'
-                      : 'border-[#F0E3D8]'
+                      ? 'bg-[#F4600C] text-white border-[#F4600C]'
+                      : 'bg-white text-[#1F1512] border-[#F0E3D8] hover:border-[#F4600C]'
                   }`}
                 >
-                  <span>{d.label}</span>
-                  {diet === d.value && <Check className="h-4 w-4" />}
+                  {d.label}
                 </button>
               ))}
             </div>
           </div>
 
           <div>
-            <span className="block text-xs font-semibold mb-2">Allergens</span>
-            <div className="flex flex-wrap gap-2">
-              {CANONICAL_ALLERGENS.map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  onClick={() => toggleAllergen(a)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold border ${
-                    allergens.includes(a)
-                      ? 'bg-[#1F1512] text-white border-[#1F1512]'
-                      : 'bg-[#FFF8F1] border-[#F0E3D8]'
-                  }`}
-                >
-                  {a.replace('_', ' ')}
-                </button>
-              ))}
-            </div>
+            <span className="block text-xs font-semibold mb-2">Allergies</span>
+            <AllergenSelector allergens={allergens} onChange={setAllergens} />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="prof-city" className="block text-xs font-semibold mb-1.5">
-                City
-              </label>
-              <select
-                id="prof-city"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="w-full rounded-xl border border-[#F0E3D8] px-3 py-2 text-sm"
-              >
-                {CITIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="grid sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="prof-budget" className="block text-xs font-semibold mb-1.5">
-                Budget (₹)
+                Default budget (₹)
               </label>
               <input
                 id="prof-budget"
@@ -158,14 +144,31 @@ export function ProfilePage() {
                 max={50000}
                 value={budget}
                 onChange={(e) => setBudget(Number(e.target.value))}
-                className="w-full rounded-xl border border-[#F0E3D8] px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-[#F0E3D8] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#F4600C]"
               />
+            </div>
+            <div>
+              <label htmlFor="prof-city" className="block text-xs font-semibold mb-1.5">
+                City
+              </label>
+              <select
+                id="prof-city"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                className="w-full rounded-xl border border-[#F0E3D8] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#F4600C]"
+              >
+                {CITIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
           <div>
             <label htmlFor="prof-address" className="block text-xs font-semibold mb-1.5">
-              Address
+              Delivery address
             </label>
             <input
               id="prof-address"
@@ -174,22 +177,17 @@ export function ProfilePage() {
               minLength={3}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="w-full rounded-xl border border-[#F0E3D8] px-3.5 py-2 text-sm"
+              className="w-full rounded-xl border border-[#F0E3D8] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#F4600C]"
             />
           </div>
 
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-full bg-[#F4600C] py-3 text-sm font-semibold text-white hover:bg-[#d95308] disabled:opacity-50"
+            className="w-full rounded-full bg-[#F4600C] py-3 text-sm font-semibold text-white hover:bg-[#d95308] disabled:opacity-50 transition-colors"
           >
-            {busy ? 'Saving...' : 'Save Changes'}
+            {busy ? 'Saving...' : 'Save preferences'}
           </button>
-
-          <p className="text-xs text-[#75665F] leading-relaxed pt-1">
-            Allergen and dietary metadata comes from restaurant listings. If you have a severe
-            allergy, please confirm directly with the restaurant before consuming.
-          </p>
         </form>
       </div>
     </Layout>
@@ -216,7 +214,6 @@ const MCP_TOOLS = [
 
 export function ConnectPage() {
   const [tokens, setTokens] = useState<TokenInfo[]>([]);
-  const [label, setLabel] = useState('Cursor MCP');
   const [newToken, setNewToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -236,13 +233,12 @@ export function ConnectPage() {
     void loadTokens();
   }, []);
 
-  async function createToken(e: React.FormEvent) {
-    e.preventDefault();
+  async function createToken() {
     setError(null);
     try {
       const res = await apiFetch<{ id: string; token: string }>('/api/me/tokens', {
         method: 'POST',
-        body: JSON.stringify({ label }),
+        body: JSON.stringify({ label: 'Assistant MCP' }),
       });
       setNewToken(res.token);
       await loadTokens();
@@ -260,123 +256,111 @@ export function ConnectPage() {
     }
   }
 
+  const activeTokens = tokens.filter((t) => !t.revokedAt);
+
   return (
     <Layout>
-      <div className="max-w-2xl mx-auto w-full p-4 lg:p-8 space-y-6">
-        <div>
-          <h1 className="font-serif-brand text-2xl">Connect External MCP Client</h1>
-          <p className="text-sm text-[#75665F] mt-1">
-            Use Streamable HTTP with Cursor, Claude Desktop, or MCP Inspector.
-          </p>
-        </div>
+      <div className="max-w-5xl mx-auto w-full px-4 lg:px-8 py-8 grid lg:grid-cols-[1fr_300px] gap-6 items-start">
+        <div className="space-y-5">
+          <h1 className="font-serif-brand text-2xl text-[#1F1512]">Connect your assistant</h1>
 
-        <div className="rounded-2xl bg-white border border-[#F0E3D8] p-5 space-y-3">
-          <div className="text-xs font-semibold text-[#75665F]">MCP Endpoint</div>
-          <div className="flex items-center justify-between rounded-xl bg-[#FFF8F1] px-3.5 py-2.5 text-xs font-mono">
-            <span className="truncate">{mcpUrl}</span>
-            <button
-              type="button"
-              onClick={() => {
-                void navigator.clipboard.writeText(mcpUrl);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              }}
-              className="ml-2 inline-flex items-center gap-1 text-[#F4600C] font-sans font-semibold"
-            >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
-          </div>
-
-          <div className="pt-2">
-            <div className="text-xs font-semibold text-[#75665F] mb-2">8 Exposed Tools</div>
-            <div className="flex flex-wrap gap-1.5">
-              {MCP_TOOLS.map((t) => (
-                <span
-                  key={t}
-                  className="rounded-full bg-[#FFF8F1] border border-[#F0E3D8] px-2.5 py-1 text-xs font-mono"
-                >
-                  {t}
-                </span>
-              ))}
+          <div className="rounded-2xl bg-[#FFFDF9] border border-[#F0E3D8] p-4 flex items-center gap-3">
+            <div className="h-9 w-9 rounded-xl bg-[#1E8E4A]/10 text-[#1E8E4A] flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-[#1F1512]">MCP server online</div>
+              <div className="text-xs text-[#75665F]">Streamable HTTP, bearer token</div>
             </div>
           </div>
-        </div>
 
-        {error && (
-          <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-700">
-            {error}
-          </div>
-        )}
-
-        {newToken && (
-          <div className="rounded-2xl bg-[#1E8E4A]/10 border border-[#1E8E4A]/30 p-4 space-y-2">
-            <div className="text-xs font-semibold text-[#1E8E4A]">
-              New Bearer Token (shown once — copy now):
+          <div className="space-y-1.5">
+            <div className="text-xs font-semibold text-[#1F1512]">Endpoint</div>
+            <div className="flex items-center justify-between rounded-2xl bg-white border border-[#F0E3D8] px-4 py-3 text-xs font-mono">
+              <span className="truncate">{mcpUrl}</span>
+              <button
+                type="button"
+                aria-label="Copy endpoint"
+                onClick={() => {
+                  void navigator.clipboard.writeText(mcpUrl);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+                className="ml-3 text-[#F4600C] hover:opacity-80 shrink-0"
+              >
+                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              </button>
             </div>
-            <div className="rounded-xl bg-white p-2.5 text-xs font-mono break-all select-all">
-              {newToken}
+          </div>
+
+          {error && (
+            <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-700">
+              {error}
             </div>
-          </div>
-        )}
+          )}
 
-        <form
-          onSubmit={(e) => void createToken(e)}
-          className="rounded-2xl bg-white border border-[#F0E3D8] p-5 flex gap-2"
-        >
-          <input
-            type="text"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            required
-            className="flex-1 rounded-full border border-[#F0E3D8] px-4 py-2 text-sm"
-            placeholder="Token label"
-          />
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#F4600C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#d95308]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Create Token</span>
-          </button>
-        </form>
+          {newToken && (
+            <div className="rounded-2xl bg-[#1E8E4A]/10 border border-[#1E8E4A]/30 p-4 space-y-1.5">
+              <div className="text-xs font-semibold text-[#1E8E4A]">
+                New Bearer Token (shown once — copy now):
+              </div>
+              <div className="rounded-xl bg-white p-2.5 text-xs font-mono break-all select-all">
+                {newToken}
+              </div>
+            </div>
+          )}
 
-        <div className="rounded-2xl bg-white border border-[#F0E3D8] p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <KeyRound className="h-4 w-4 text-[#F4600C]" />
-            <span>Your API Tokens</span>
-          </div>
-          {tokens.length === 0 ? (
-            <p className="text-xs text-[#75665F]">No active tokens yet.</p>
-          ) : (
-            <ul className="space-y-2">
-              {tokens.map((t) => (
-                <li
-                  key={t.id}
-                  className="flex items-center justify-between rounded-xl border border-[#F0E3D8] px-3.5 py-2.5 text-xs"
-                >
-                  <div>
-                    <div className="font-semibold">{t.label}</div>
-                    <div className="text-[#75665F]">
-                      {t.revokedAt
-                        ? 'Revoked'
-                        : `Expires ${new Date(t.expiresAt).toLocaleDateString()}`}
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-[#1F1512]">Your token</div>
+            {activeTokens.length === 0 ? (
+              <div className="rounded-2xl bg-white border border-[#F0E3D8] px-4 py-3 text-xs text-[#75665F]">
+                No active tokens yet. Create one below.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {activeTokens.slice(0, 5).map((t) => (
+                  <div
+                    key={t.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white border border-[#F0E3D8] px-4 py-3 text-xs"
+                  >
+                    <div>
+                      <span className="font-mono font-semibold">tw_••••••••••••</span>
+                      <span className="text-[#75665F] ml-2">
+                        {t.label}, expires {new Date(t.expiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                      </span>
                     </div>
-                  </div>
-                  {!t.revokedAt && (
                     <button
                       type="button"
                       onClick={() => void revoke(t.id)}
-                      className="inline-flex items-center gap-1 text-red-600 font-semibold hover:underline"
+                      className="rounded-full border border-[#F4600C] px-3.5 py-1 text-xs font-semibold text-[#F4600C] hover:bg-[#FFF8F1]"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Revoke</span>
+                      Revoke
                     </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void createToken()}
+            className="w-full rounded-full bg-[#F4600C] py-3 text-sm font-semibold text-white hover:bg-[#d95308] transition-colors"
+          >
+            Create new token
+          </button>
+        </div>
+
+        <div className="rounded-2xl bg-white border border-[#F0E3D8] p-5 shadow-sm space-y-3">
+          <h2 className="font-serif-brand text-xl text-[#1F1512]">8 tools</h2>
+          <ul className="space-y-2.5 text-xs font-mono text-[#1F1512]">
+            {MCP_TOOLS.map((t) => (
+              <li key={t} className="flex items-center gap-2">
+                <span className="text-[#F4600C] font-bold">&lt;/&gt;</span>
+                <span>{t}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </Layout>

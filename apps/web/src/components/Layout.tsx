@@ -1,23 +1,21 @@
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home,
-  KeyRound,
-  LogOut,
   Package,
   Search,
+  ShoppingCart,
   Sparkles,
   User,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Home', icon: Home },
-  { to: '/genie', label: 'Genie', icon: Sparkles },
-  { to: '/search', label: 'Search', icon: Search },
-  { to: '/orders', label: 'Orders', icon: Package },
-  { to: '/profile', label: 'Profile', icon: User },
-  { to: '/connect', label: 'MCP', icon: KeyRound },
+const TOP_NAV = [
+  { to: '/', label: 'Home' },
+  { to: '/genie', label: 'Genie' },
+  { to: '/orders', label: 'Orders' },
+  { to: '/profile', label: 'Profile' },
+  { to: '/connect', label: 'Connect' },
 ];
 
 const MOBILE_TABS = [
@@ -27,167 +25,147 @@ const MOBILE_TABS = [
   { to: '/profile', label: 'Profile', icon: User },
 ];
 
+export function BrandWordmark({ stacked = false }: { stacked?: boolean }) {
+  if (stacked) {
+    return (
+      <span className="font-serif-brand inline-flex flex-col leading-none text-2xl">
+        <span className="text-[#1F1512]">Twiggy</span>
+        <span className="text-[#F4600C] text-lg">Genie</span>
+      </span>
+    );
+  }
+  return (
+    <span className="font-serif-brand text-xl tracking-tight">
+      <span className="text-[#1F1512]">Twiggy </span>
+      <span className="text-[#F4600C]">Genie</span>
+    </span>
+  );
+}
+
 export function Layout({
   children,
-  dark = false,
-  rightPanel,
+  minimal = false,
 }: {
   children: React.ReactNode;
-  dark?: boolean;
-  rightPanel?: React.ReactNode;
+  minimal?: boolean;
 }) {
   const { pathname } = useLocation();
-  const { user, profile, cart, logout } = useAuth();
+  const navigate = useNavigate();
+  const { cart } = useAuth();
+  const [navSearch, setNavSearch] = useState('');
   const cartCount = cart?.items.reduce((s, i) => s + i.quantity, 0) ?? 0;
 
+  function onSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = navSearch.trim();
+    navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search');
+  }
+
   return (
-    <div
-      className={`min-h-screen flex flex-col lg:flex-row ${
-        dark ? 'bg-[#1B1411] text-[#FFF8F1]' : 'bg-[#FFF8F1] text-[#1F1512]'
-      }`}
-    >
-      {/* Desktop Left Sidebar */}
-      <aside
-        className={`hidden lg:flex lg:w-60 lg:flex-col lg:justify-between lg:border-r lg:p-5 shrink-0 ${
-          dark ? 'border-[#2E2522] bg-[#1B1411]' : 'border-[#F0E3D8] bg-white'
-        }`}
-      >
-        <div>
-          <Link to="/" className="flex items-center gap-2 mb-8">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4600C] text-white font-serif-brand text-lg">
-              T
-            </span>
-            <span className="font-serif-brand text-xl tracking-tight">Twiggy Genie</span>
-          </Link>
+    <div className="min-h-screen flex flex-col bg-[#FFF8F1] text-[#1F1512] overflow-x-hidden">
+      {/* Top Header Bar (matches design/web) */}
+      <header className="sticky top-0 z-30 bg-[#FFF8F1]/95 backdrop-blur border-b border-[#F0E3D8]">
+        <div className="max-w-[1280px] mx-auto px-4 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-8">
+            <Link to="/" className="shrink-0 focus:outline-none">
+              <BrandWordmark />
+            </Link>
 
-          <nav aria-label="Main navigation" className="space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active =
-                item.to === '/' ? pathname === '/' : pathname.startsWith(item.to);
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#F4600C] ${
-                    active
-                      ? 'bg-[#F4600C] text-white'
-                      : dark
-                        ? 'text-[#E7D8CD] hover:bg-[#2E2522]'
-                        : 'text-[#1F1512] hover:bg-[#FFF8F1]'
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
-                  {item.to === '/genie' && cartCount > 0 && (
-                    <span className="ml-auto rounded-full bg-[#1E8E4A] px-2 py-0.5 text-xs font-semibold text-white">
-                      {cartCount}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
+            {!minimal && (
+              <nav aria-label="Main navigation" className="hidden md:flex items-center gap-6 h-16">
+                {TOP_NAV.map((item) => {
+                  const active =
+                    item.to === '/'
+                      ? pathname === '/' || pathname.startsWith('/search') || pathname.startsWith('/restaurants') || pathname.startsWith('/cart') || pathname.startsWith('/confirm')
+                      : pathname.startsWith(item.to);
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      className={`relative h-full inline-flex items-center text-sm font-medium transition-all duration-200 ${
+                        active
+                          ? 'text-[#F4600C] font-semibold'
+                          : 'text-[#75665F] hover:text-[#1F1512] hover:-translate-y-0.5'
+                      }`}
+                    >
+                      {item.label}
+                      {active && (
+                        <span className="absolute bottom-0 inset-x-0 h-[2.5px] bg-[#F4600C] rounded-full" />
+                      )}
+                    </Link>
+                  );
+                })}
+              </nav>
+            )}
+          </div>
 
-        <div className="space-y-3 pt-4 border-t border-[#F0E3D8]/20">
-          {profile && (
-            <div
-              className={`rounded-xl p-3 text-xs ${
-                dark ? 'bg-[#2E2522] text-[#E7D8CD]' : 'bg-[#FFF8F1] text-[#75665F]'
-              }`}
-            >
-              <div className="font-semibold text-sm truncate">{user?.name}</div>
-              <div className="mt-0.5 capitalize">
-                {profile.diet} · {profile.city} · ₹{profile.budget}
-              </div>
-              {profile.allergens.length > 0 && (
-                <div className="mt-1 text-[#F4600C] font-medium">
-                  No {profile.allergens.join(', ')}
-                </div>
-              )}
+          {!minimal && (
+            <div className="flex items-center gap-3">
+              <form onSubmit={onSearchSubmit} className="hidden sm:block relative w-64 lg:w-72">
+                <Search className="h-4 w-4 text-[#75665F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={navSearch}
+                  onChange={(e) => setNavSearch(e.target.value)}
+                  placeholder="Search dishes or restaurants"
+                  className="w-full rounded-full border border-[#F0E3D8] bg-white pl-9 pr-4 py-2 text-xs text-[#1F1512] placeholder:text-[#75665F] focus:outline-none focus:ring-2 focus:ring-[#F4600C]"
+                />
+              </form>
+
+              <Link
+                to="/search"
+                aria-label="Search restaurants"
+                className="sm:hidden inline-flex h-9 w-9 items-center justify-center rounded-full text-[#1F1512] hover:bg-[#F0E3D8]/50 transition-colors"
+              >
+                <Search className="h-5 w-5" />
+              </Link>
+
+              <Link
+                to="/cart"
+                aria-label="Cart"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-[#F4600C] hover:bg-[#F4600C]/10 transition-colors"
+              >
+                <ShoppingCart className="h-5 w-5" />
+                {cartCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 rounded-full bg-[#F4600C] text-white text-[10px] font-bold flex items-center justify-center">
+                    {cartCount}
+                  </span>
+                )}
+              </Link>
             </div>
           )}
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className={`w-full flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#F4600C] ${
-              dark
-                ? 'text-[#E7D8CD] hover:bg-[#2E2522]'
-                : 'text-[#75665F] hover:bg-[#FFF8F1]'
-            }`}
-          >
-            <LogOut className="h-4 w-4" />
-            <span>Sign out</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* Mobile Top Bar */}
-      <header
-        className={`flex lg:hidden items-center justify-between px-4 py-3 border-b ${
-          dark ? 'border-[#2E2522] bg-[#1B1411]' : 'border-[#F0E3D8] bg-white'
-        }`}
-      >
-        <Link to="/" className="flex items-center gap-2">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#F4600C] text-white font-serif-brand text-base">
-            T
-          </span>
-          <span className="font-serif-brand text-lg">Twiggy Genie</span>
-        </Link>
-        <div className="flex items-center gap-2 text-xs">
-          {profile && (
-            <span className="rounded-full bg-[#1E8E4A]/15 text-[#1E8E4A] px-2.5 py-1 font-semibold capitalize">
-              {profile.diet} · {profile.city}
-            </span>
-          )}
-          <Link
-            to="/connect"
-            className="rounded-full border border-[#F0E3D8]/40 px-2.5 py-1 font-medium"
-          >
-            MCP
-          </Link>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 pb-20 lg:pb-0 flex flex-col">{children}</main>
-
-      {/* Optional Desktop Right Panel (360px live cart on /genie) */}
-      {rightPanel && (
-        <aside className="hidden lg:block lg:w-[360px] shrink-0 border-l border-[#2E2522] bg-[#FFF8F1] text-[#1F1512]">
-          {rightPanel}
-        </aside>
-      )}
+      <main key={pathname} className="flex-1 pb-24 md:pb-10 animate-page-enter">
+        {children}
+      </main>
 
       {/* Mobile Bottom Tabs */}
-      <nav
-        aria-label="Bottom tabs"
-        className={`fixed bottom-0 inset-x-0 z-30 flex lg:hidden border-t ${
-          dark ? 'border-[#2E2522] bg-[#1B1411]' : 'border-[#F0E3D8] bg-white'
-        }`}
-      >
-        {MOBILE_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const active = tab.to === '/' ? pathname === '/' : pathname.startsWith(tab.to);
-          return (
-            <Link
-              key={tab.to}
-              to={tab.to}
-              className={`flex-1 flex flex-col items-center justify-center py-2.5 text-xs font-medium ${
-                active
-                  ? 'text-[#F4600C]'
-                  : dark
-                    ? 'text-[#E7D8CD]/75'
-                    : 'text-[#75665F]'
-              }`}
-            >
-              <Icon className="h-5 w-5 mb-0.5" />
-              <span>{tab.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      {!minimal && (
+        <nav
+          aria-label="Bottom tabs"
+          className="fixed bottom-0 inset-x-0 z-30 flex md:hidden border-t border-[#F0E3D8] bg-white"
+        >
+          {MOBILE_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = tab.to === '/' ? pathname === '/' : pathname.startsWith(tab.to);
+            return (
+              <Link
+                key={tab.to}
+                to={tab.to}
+                className={`flex-1 flex flex-col items-center justify-center py-2 text-xs font-medium ${
+                  active ? 'text-[#F4600C]' : 'text-[#75665F]'
+                }`}
+              >
+                <Icon className="h-5 w-5 mb-0.5" />
+                <span>{tab.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
 }

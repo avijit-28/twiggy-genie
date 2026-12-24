@@ -2,9 +2,10 @@ import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth';
 import { LoginPage, OnboardingPage, SignupPage } from './pages/AuthPages';
-import { CartPage, RestaurantPage, SearchPage } from './pages/BrowsePages';
+import { CartPage, ConfirmPage, RestaurantPage, SearchPage } from './pages/BrowsePages';
 import { GeniePage } from './pages/GeniePage';
 import { HomePage } from './pages/HomePage';
+import { LandingPage } from './pages/LandingPage';
 import { OrderDetailPage, OrdersPage } from './pages/OrderPages';
 import { ConnectPage, ProfilePage } from './pages/SettingsPages';
 
@@ -23,6 +24,18 @@ function Protected({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function RootRoute() {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#FFF8F1] flex items-center justify-center text-sm text-[#75665F]">
+        Loading Twiggy Genie...
+      </div>
+    );
+  }
+  return user ? <HomePage /> : <LandingPage />;
+}
+
 export function App() {
   return (
     <AuthProvider>
@@ -38,14 +51,7 @@ export function App() {
               </Protected>
             }
           />
-          <Route
-            path="/"
-            element={
-              <Protected>
-                <HomePage />
-              </Protected>
-            }
-          />
+          <Route path="/" element={<RootRoute />} />
           <Route
             path="/genie"
             element={
@@ -75,6 +81,14 @@ export function App() {
             element={
               <Protected>
                 <CartPage />
+              </Protected>
+            }
+          />
+          <Route
+            path="/confirm"
+            element={
+              <Protected>
+                <ConfirmPage />
               </Protected>
             }
           />
