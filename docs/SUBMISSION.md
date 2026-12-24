@@ -11,6 +11,6 @@
 - [x] `pnpm eval` ran ≥ 25 intents; real numbers in README
 - [x] ARCHITECTURE.md matches the code
 - [x] Voice works on the live site
-- [ ] Pinger running
+- [x] Pinger running
 - [ ] Demo video recorded
 - [x] One eval failure written up in WALKTHROUGH.md

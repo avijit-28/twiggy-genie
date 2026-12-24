@@ -49,7 +49,7 @@
   - `src/sim/simulator.ts`: `OrderSimulator` (2s interval ticker + `EventEmitter`).
   - `src/mcp/server.ts`: Streamable HTTP `/mcp` using `@modelcontextprotocol/server` (`2.6.0`) + `@modelcontextprotocol/node` (`2.1.3`), Bearer auth (`401`), `Origin` validation (`403`), rate limit, and all **8 exact tools**.
   - `src/app.ts` & `src/index.ts`: Express 5 app wiring (`32kb` JSON limit, `trust proxy`, static serving of `apps/web/dist` with SPA fallback).
-- `apps/web` (`@twiggy/web`): React 19 + Vite + Tailwind v4 SPA (`LoginPage`, `SignupPage`, `OnboardingPage`, `HomePage`, `GeniePage` with dark chat + Web Speech API + 360px live `CartPanel`, `SearchPage`, `RestaurantPage`, `CartPage`, `OrdersPage`, `OrderDetailPage` with live SSE, `ProfilePage`, `ConnectPage`).
+- `apps/web` (`@twiggy/web`): React 19 + Vite + Tailwind v4 SPA matching `design/web/` & `design/00-landing.png` (`LandingPage` default at `/`, `LoginPage`, `SignupPage`, `OnboardingPage`, `HomePage` with embedded `DiscoverySection`, `GeniePage` with persistent dark chat + Web Speech API + 360px live `CartPanel`, `SearchPage`, `RestaurantPage`, `CartPage`, `ConfirmPage`, `OrdersPage`, `OrderDetailPage` with live SSE + SVG route map, `ProfilePage` with manual `AllergenSelector`, `ConnectPage`, `RevealOnScroll`, `VegMark`, `foodImage`).
 
 ---
 
@@ -127,7 +127,15 @@ Bearer token required (`401` before MCP handling). Exact **8 tools**:
 - `36c2957` — `fix: resolve Render MCP loopback, same-host Origin CSRF, chat token cleanup, and UI gaps`
 - `b8779ac` — `fix: propagate stream errors via fullStream and update active Gemini/Groq models`
 - `9ea95f5` — `fix: disable prepared statements for Neon pooler and pass pending preview context to Genie`
-- `eee944e` — `feat: complete Phase 4 evals, red-team trap suite, security audit, and docs` (`origin/main` synced)
+- `eee944e` — `feat: complete Phase 4 evals, red-team trap suite, security audit, and docs`
+- `e0e33b4` — `docs: record Phase 4 commit hash in memory.md`
+- `862553d` — `feat(web): redesign UI to match design/web mockups, add landing page, manual allergens, and mobile/scroll polish`
+- `568bb5c` — `feat(web): add back-to-landing button on login/signup and /landing route`
+- `9e72956` — `fix(web): tighten mobile spacing on login, genie chat, orders, and profile`
+- `b186fa9` — `feat(web): replace Genie sparkles icon with genie silhouette icon`
+- `989d81f` — `fix(web): sync search query prop updates and clear genie session on logout`
+- `37a9b53` — `fix(web): streamline landing page CTAs, inline submit, and solid card buttons`
+- `0167b69` — `feat(web): add scroll-reveal, page transition, and interactive animations across all pages` (`origin/main` synced)
 - **Phase 4 Completed (`evals/`, red-team, security audit, docs):**
   - `evals/cases.ts`, `evals/check.ts` (independent raw-dataset checker), `evals/run.ts`, `evals/check.test.ts` (`3/3`).
   - `apps/server/src/phase4.redteam.test.ts` (`4/4` covering all 12 `GUARDRAILS.md` traps).
@@ -156,5 +164,5 @@ Bearer token required (`401` before MCP handling). Exact **8 tools**:
 
 ## 6. Remaining Manual Submission Items (`docs/SUBMISSION.md`)
 - Rotate exposed Neon/Gemini/Groq credentials before final public evaluation if needed.
-- Start uptime pinger on `https://twiggy-genie-re6k.onrender.com/healthz` (every 10 min).
+- ~~Start uptime pinger on `https://twiggy-genie-re6k.onrender.com/healthz` (every 10 min).~~ (Configured via `cron-job.org`.)
 - Record 3-minute demo video (`docs/WALKTHROUGH.md`).
