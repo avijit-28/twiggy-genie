@@ -43,7 +43,7 @@ export function OrdersPage() {
 
   return (
     <Layout>
-      <div className="max-w-3xl mx-auto w-full px-4 py-8 space-y-5">
+      <div className="max-w-3xl mx-auto w-full px-4 py-5 sm:py-8 space-y-4 sm:space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-serif-brand text-2xl text-[#1F1512]">My orders</h1>
 
@@ -89,30 +89,30 @@ export function OrdersPage() {
             {filtered.map((ord) => (
               <div
                 key={ord.order_id}
-                className="rounded-2xl bg-white border border-[#F0E3D8] p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 card-lift"
+                className="rounded-2xl bg-white border border-[#F0E3D8] p-3.5 sm:p-4 shadow-sm flex items-center justify-between gap-3 card-lift"
               >
-                <div className="flex items-center gap-3.5 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <img
                     src={getFoodImage(ord.restaurant.name)}
                     alt={ord.restaurant.name}
-                    className="h-12 w-12 rounded-xl object-cover shrink-0"
+                    className="h-11 w-11 sm:h-12 sm:w-12 rounded-xl object-cover shrink-0"
                   />
                   <div className="min-w-0">
                     <div className="font-semibold text-xs text-[#1F1512]">
                       #{ord.order_id.slice(0, 8).toUpperCase()}
                     </div>
                     <div className="text-xs text-[#75665F] truncate">{ord.restaurant.name}</div>
-                    <div className="text-[11px] text-[#75665F]">
+                    <div className="text-[11px] text-[#75665F] truncate">
                       {formatOrderStatus(ord.status)} · {new Date(ord.placed_at).toLocaleDateString()}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="font-bold text-sm text-[#1F1512]">₹{ord.total}</span>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className="font-bold text-xs sm:text-sm text-[#1F1512]">₹{ord.total}</span>
                   <Link
                     to={`/orders/${ord.order_id}`}
-                    className="rounded-full bg-[#F4600C] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#d95308]"
+                    className="rounded-full bg-[#F4600C] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#d95308]"
                   >
                     Track
                   </Link>

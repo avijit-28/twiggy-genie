@@ -70,14 +70,14 @@ export function ProfilePage() {
 
   return (
     <Layout>
-      <div className="max-w-xl mx-auto w-full px-4 py-8 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="max-w-xl mx-auto w-full px-4 py-5 sm:py-8 space-y-4">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-11 w-11 rounded-full bg-[#3B629D] text-white font-semibold flex items-center justify-center text-sm shrink-0">
+            <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-[#3B629D] text-white font-semibold flex items-center justify-center text-sm shrink-0">
               {initials}
             </div>
             <div className="min-w-0">
-              <h1 className="font-serif-brand text-xl text-[#1F1512] truncate">{user?.name}</h1>
+              <h1 className="font-serif-brand text-lg sm:text-xl text-[#1F1512] truncate">{user?.name}</h1>
               <p className="text-xs text-[#75665F] truncate">{user?.email}</p>
             </div>
           </div>
@@ -85,7 +85,7 @@ export function ProfilePage() {
           <button
             type="button"
             onClick={() => void logout()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#F0E3D8] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#75665F] hover:text-[#1F1512] shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#F0E3D8] bg-white px-3 py-1.5 text-xs font-semibold text-[#75665F] hover:text-[#1F1512] shrink-0"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Sign out</span>
