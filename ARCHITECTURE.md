@@ -75,6 +75,22 @@ evals/         run.ts  cases.ts  check.ts  results/
 data/          dataset from the brief
 ```
 
+## Data Model
+Full schema details live in [docs/DATABASE.md](docs/DATABASE.md) and `packages/db/src/schema.ts`. The Postgres database contains 16 tables:
+- **Identity & Auth:** `users`, `profiles` (diet enum, `allergens[]`, budget, city, address, lat/lng), `sessions` (cookie auth), `api_tokens` (hashed bearer tokens for `/mcp`).
+- **Catalog:** `restaurants` (with `is_open`, `opens_at`/`closes_at`, `injection_flag`, and `description` kept server-side only), `dishes` (`diet_class`, `jain`, `spice_level`, `allergens[]`, `allergens_known`, `price`, `prep_min`).
+- **Ordering & Cart:** `carts` (one per user, single-restaurant constraint, optional `group_code`), `cart_items` (quantity 1–20), `confirmations` (128-bit ID, `cart_hash` SHA-256, `items` snapshot, `total`, `high_value`, `expires_at`, `used_at`), `orders` (`status`, `eta_min`, `schedule` timestamps, `address_snapshot`, optional `group_code`), `order_items`, `group_carts` (shareable `code`, `order_id`, strictest diet & unioned allergens), `group_cart_items`.
+- **Agent & Safety:** `chat_sessions` (stores `pendingConfirmationId` and turn state for the consent gate), `messages`, `rate_events`.
+
+## Key Architectural Trade-offs
+See [docs/DECISIONS.md](docs/DECISIONS.md) for the full decision log:
+1. **Single Node service for REST, `/mcp`, chat, and static web:** Simplifies deployment (one Render URL, zero CORS/cookie friction) and lets Genie talk to `/mcp` over loopback, at the cost of scaling web and API together.
+2. **DB-backed `confirmation_id` + runtime consent gate:** Prompts can be overridden by injections or model drift; binding `place_order` to a single-use, expiring Postgres row (`cart_hash` verified in a transaction) plus a multi-turn consent gate in `consent.ts` guarantees no unapproved or stale order can be placed.
+3. **Never returning `restaurants.description` to tools or APIs:** Eliminates the prompt-injection surface from the dataset's 8 poisoned descriptions at the cost of slightly plainer restaurant metadata.
+4. **Fail-closed allergen & diet guardrails:** Dishes with missing/unrecognized allergen metadata are blocked (`ALLERGEN_BLOCKED`) rather than assumed safe.
+5. **Timestamp-derived order lifecycle:** Storing the planned transition schedule on order creation lets status survive server restarts and cold starts without a separate job queue.
+6. **Menu-price-only totals:** Omits delivery fees and taxes so user/eval budget checks match menu prices deterministically.
+
 ## Key calculations
 - **ETA (min)** = longest `prep_time` in the cart + `haversine_km(user, restaurant) / 20 km/h × 60`, rounded up. Search uses the dish or the restaurant's typical prep time. Replace with the dataset README formula if it gives one.
 - **Total** = Σ price × quantity. No delivery fee or tax unless the dataset defines them, so budget checks match the menu prices.

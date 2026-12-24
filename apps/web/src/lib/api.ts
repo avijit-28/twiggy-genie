@@ -110,6 +110,7 @@ export interface OrderSummary {
 export interface OrderDetail extends OrderSummary {
   items: Array<{ dish_id: string; name: string; price: number; quantity: number }>;
   address: string;
+  group_code?: string | null;
   cancelled_at: string | null;
   timeline: Array<{ status: string; at: string; completed: boolean }>;
 }

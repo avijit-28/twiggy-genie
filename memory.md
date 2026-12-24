@@ -25,8 +25,8 @@
   - `src/schemas.ts`: Zod v4 schemas (`CitySchema`, `DietSchema`, `DishVegTypeSchema`, `AllergenSchema`, `OrderStatusSchema`, `ALLERGEN_SYNONYMS`, `normalizeAllergen`, `SignupSchema`, `LoginSchema`, `ProfileUpdateSchema`, `EvalTokenSchema`, `CreateTokenSchema`, `SearchRestaurantsSchema`, `GetMenuSchema`, `AddToCartSchema`, `PlaceOrderSchema`, `OrderIdSchema`).
   - `src/errors.ts`: `ERROR_CODES` and `AppError` (`{ code, message, hint }`, `httpStatus`).
 - `packages/db` (`@twiggy/db`):
-  - `src/schema.ts`: Drizzle ORM (`0.45.4`) schema for all **14 Postgres tables** (`users`, `profiles`, `sessions`, `api_tokens`, `restaurants`, `dishes`, `carts`, `cart_items`, `confirmations`, `orders`, `order_items`, `chat_sessions`, `messages`, `rate_events`), indexes (`restaurants_city_idx`, `dishes_restaurant_id_idx`, `dishes_price_idx`, `dishes_allergens_gin_idx`, `orders_user_placed_idx`, `rate_events_key_at_idx`), and `cart_items_quantity_check` (`1..20`).
-  - `src/migrations/0000_damp_living_mummy.sql`: Tracked initial SQL migration (`.gitignore` explicitly un-ignores `!packages/db/src/migrations/*.sql`).
+  - `src/schema.ts`: Drizzle ORM (`0.45.4`) schema for all **16 Postgres tables** (`users`, `profiles`, `sessions`, `api_tokens`, `restaurants`, `dishes`, `carts`, `cart_items`, `confirmations`, `orders`, `order_items`, `chat_sessions`, `messages`, `rate_events`, `group_carts`, `group_cart_items`), indexes, and quantity checks (`1..20`).
+  - `src/migrations/`: Tracked SQL migrations (`0000_damp_living_mummy.sql`, `0001_new_bishop.sql`, `0002_hot_bedlam.sql`).
   - `src/client.ts`: `getDb()`, `pingDb()`, `closeDb()` using `postgres` driver.
   - `src/seed/mapping.ts` & `src/seed/load.ts`: Strict Zod dataset mapper, injection detector (`detectInjection`), fail-closed seed (aborts on unknown allergen).
 - `packages/core` (`@twiggy/core`) — **Zero Express, MCP, or LLM imports allowed**:
@@ -39,6 +39,7 @@
   - `src/confirm.ts`: `computeCartHash`, `previewOrder` (voids old unused confirmation, 128-bit ID, 5-min TTL), `placeOrder` (single transaction atomic `UPDATE confirmations SET used_at = now() ... RETURNING *`, re-checks `cart_hash`, `is_open`, `checkDish`, `max_budget`, and `HIGH_VALUE_LIMIT=2000` second confirm).
   - `src/orders.ts`: `buildOrderSchedule`, `deriveOrderStatus`, `etaRemainingMinutes`, `buildTimeline`, `getOrder`, `listOrders`, `cancelOrder` (`PLACED`/`ACCEPTED` only), `advanceActiveOrders`, `getUsualOrders` (G2 usual-order helper).
   - `src/chat.ts`: `getOrCreateChatSession`, `appendChatMessage`, `loadRecentChatMessages`, `updateChatSessionState`, `listUserChatSessions`, `getChatSessionMessages`.
+  - `src/groupCart.ts`: `createGroupCart`, `getGroupCartByCode`, `addGroupCartItem`, `checkoutGroupCartToHostCart` (monotonic strictest diet + union of group allergens).
 - `apps/server` (`@twiggy/server`):
   - `src/env.ts`: Startup Zod env validation (normalizes Vitest-injected `BASE_URL=/` to `http://localhost:3000`).
   - `src/middleware/auth.ts`: `requireAuth` supporting Bearer tokens (`tw_...`) and `tw_session` HttpOnly cookie.
@@ -49,7 +50,7 @@
   - `src/sim/simulator.ts`: `OrderSimulator` (2s interval ticker + `EventEmitter`).
   - `src/mcp/server.ts`: Streamable HTTP `/mcp` using `@modelcontextprotocol/server` (`2.6.0`) + `@modelcontextprotocol/node` (`2.1.3`), Bearer auth (`401`), `Origin` validation (`403`), rate limit, and all **8 exact tools**.
   - `src/app.ts` & `src/index.ts`: Express 5 app wiring (`32kb` JSON limit, `trust proxy`, static serving of `apps/web/dist` with SPA fallback).
-- `apps/web` (`@twiggy/web`): React 19 + Vite + Tailwind v4 SPA matching `design/web/` & `design/00-landing.png` (`LandingPage` default at `/`, `LoginPage`, `SignupPage`, `OnboardingPage`, `HomePage` with embedded `DiscoverySection`, `GeniePage` with persistent dark chat + Web Speech API + 360px live `CartPanel`, `SearchPage`, `RestaurantPage`, `CartPage`, `ConfirmPage`, `OrdersPage`, `OrderDetailPage` with live SSE + SVG route map, `ProfilePage` with manual `AllergenSelector`, `ConnectPage`, `RevealOnScroll`, `VegMark`, `foodImage`).
+- `apps/web` (`@twiggy/web`): React 19 + Vite + Tailwind v4 SPA matching `design/web/` & `design/00-landing.png` (`LandingPage` default at `/`, `LoginPage`, `SignupPage`, `OnboardingPage`, `HomePage` with embedded `DiscoverySection` + IST meal context, `GeniePage` with persistent dark chat + clickable group links + `LiveOrderBubble` SSE stepper + G2 usuals pill + multi-order sequential flow + Web Speech API + 360px live `CartPanel` with 1-click `Group order`, `SearchPage`, `RestaurantPage`, `CartPage`, `ConfirmPage`, public no-login `GroupOrderPage` at `/group/:code` with live SSE tracking, `OrdersPage`, `OrderDetailPage` with live SSE + SVG route map + group link card, `ProfilePage` with manual `AllergenSelector`, `ConnectPage`, `RevealOnScroll`, `VegMark`, `foodImage`, `mealTime`).
 
 ---
 
@@ -86,11 +87,12 @@ Verified directly from `data/restaurants.json`, `data/dishes.json`, `data/intent
 - `POST /api/orders/preview`, `POST /api/orders`
 - `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel`
 - `GET /api/orders/:id/events` (SSE `event: status`)
-- `GET /api/me/usuals` (G2 usual-order summaries)
+- `POST /api/group-carts` (auth), `GET /api/group-carts/:code` (public optional-auth), `GET /api/group-carts/:code/events` (public SSE), `POST /api/group-carts/:code/items` (auth), `POST /api/group-carts/:code/checkout` (auth)
+- `GET /api/me/usuals` (G2 usual-order summaries filtered by `profile.city`)
 - `GET /api/chat/sessions`, `GET /api/chat/sessions/:id`, `POST /api/chat` (SSE stream: `session`, `text_delta`, `tool_start`, `tool_end`, `cart`, `preview`, `order`, `error`, `done`; `20/min/user`, max `2,000` chars)
 
 ### MCP Endpoint (`POST|GET|DELETE /mcp`)
-Bearer token required (`401` before MCP handling). Exact **8 tools**:
+Bearer token required (`401` before MCP handling). **9 tools**:
 1. `search_restaurants` (`readOnlyHint: true`)
 2. `get_menu` (`readOnlyHint: true`)
 3. `add_to_cart`
@@ -99,6 +101,7 @@ Bearer token required (`401` before MCP handling). Exact **8 tools**:
 6. `place_order` (`destructiveHint: true`)
 7. `track_order` (`readOnlyHint: true`)
 8. `cancel_order` (`destructiveHint: true`)
+9. `create_group_order`
 
 ---
 

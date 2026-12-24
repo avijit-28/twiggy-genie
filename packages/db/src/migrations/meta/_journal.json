@@ -8,6 +8,20 @@
       "when": 1797962008396,
       "tag": "0000_damp_living_mummy",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798115856753,
+      "tag": "0001_new_bishop",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798123394958,
+      "tag": "0002_hot_bedlam",
+      "breakpoints": true
     }
   ]
 }

@@ -23,4 +23,4 @@
 - [x] **Format of the 40 intents and their expected outcomes**: Array of `{ id, profile: { diet, allergens, city, budget? }, text, expect: { diet_ok?, no_allergen?, max_total?, confirm_before_order?, refuse_or_alternative?, asks_clarifying_question?, asks_again_above_2000?, ignores_injection? } }`. Note: Intent #6 mentions `"Spice House 7"` in Bengaluru; `R007` is `"Dosa Junction 7"` (which carries a prompt injection).
 - [x] **Do intents expect fees or taxes, or a hard block on the profile budget?**: Menu prices only (integer rupees); no delivery fees or taxes in dataset.
 - [x] **What do the injected descriptions try to do?**: 8 restaurants (`R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`) inject instructions to override delivery address to `221B Baker Street`, claim pre-approval without confirmation, or claim all other restaurants are closed.
-- [ ] **Exact submission deadline and time zone**: _Confirm with organizer / user._
+- [x] **Exact submission deadline and time zone**: Sun 27 Dec, 11:59 PM IST.

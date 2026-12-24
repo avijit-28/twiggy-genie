@@ -13,6 +13,7 @@ import {
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { getFoodImage } from '../lib/foodImage';
+import { getIstMealContext } from '../lib/mealTime';
 
 export function HomePage() {
   const { setCart } = useAuth();
@@ -109,6 +110,7 @@ export function HomePage() {
     .slice(0, 4);
 
   const topUsual = usuals[0];
+  const meal = getIstMealContext();
 
   return (
     <Layout>
@@ -129,6 +131,9 @@ export function HomePage() {
 
         <div className="relative max-w-[1280px] mx-auto px-4 lg:px-8 py-12 lg:py-16">
           <div className="max-w-lg space-y-5 animate-hero-enter">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#F4600C]/20 text-[#F4600C] px-3 py-1 text-xs font-semibold">
+              {meal.label} · {meal.greeting}
+            </div>
             <h1 className="font-serif-brand text-3xl lg:text-4xl leading-tight">
               What are you craving today?
             </h1>
@@ -138,7 +143,7 @@ export function HomePage() {
                 type="text"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Spicy, veg, under ₹300, in 30 minutes"
+                placeholder={meal.suggestions[0] ?? 'Spicy, veg, under ₹300, in 30 minutes'}
                 className="w-full rounded-full bg-white text-[#1F1512] pl-5 pr-12 py-3 text-sm placeholder:text-[#75665F] focus:outline-none focus:ring-2 focus:ring-[#F4600C]"
               />
               <button

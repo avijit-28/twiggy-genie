@@ -238,6 +238,7 @@ export async function addToCart(
         .update(carts)
         .set({
           restaurantId: remaining.length === 0 ? null : cart.restaurantId,
+          groupCode: remaining.length === 0 ? null : cart.groupCode,
           version: cart.version + 1,
           updatedAt: now,
         })
@@ -348,6 +349,7 @@ export async function addToCart(
         restaurantId: dishRow.restaurantId,
         excludeAllergens: persistedAllergens,
         maxBudget: input.max_budget !== undefined ? input.max_budget : cart.maxBudget,
+        groupCode: replaceCart ? null : cart.groupCode,
         version: cart.version + 1,
         updatedAt: now,
       })

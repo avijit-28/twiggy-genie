@@ -7,3 +7,4 @@ export * from './cart.js';
 export * from './confirm.js';
 export * from './orders.js';
 export * from './chat.js';
+export * from './groupCart.js';

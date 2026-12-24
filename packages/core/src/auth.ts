@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import argon2 from 'argon2';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import type { Db } from '@twiggy/db';
-import { apiTokens, profiles, restaurants, sessions, users } from '@twiggy/db';
+import { apiTokens, cartItems, carts, profiles, restaurants, sessions, users } from '@twiggy/db';
 import {
   AppError,
   CITIES,
@@ -261,6 +261,12 @@ export async function updateProfile(
     lng: number;
   },
 ) {
+  const [prevProfile] = await db
+    .select({ city: profiles.city })
+    .from(profiles)
+    .where(eq(profiles.userId, userId))
+    .limit(1);
+
   const normalizedAllergens = validateAndNormalizeAllergens(input.allergens);
   const [updated] = await db
     .update(profiles)
@@ -279,6 +285,23 @@ export async function updateProfile(
   if (!updated) {
     throw new AppError('NOT_FOUND', 'Profile not found.', 'Sign up or log in first.', 404);
   }
+
+  // Clear stale cart if the user switched cities so another city's restaurant never lingers.
+  if (prevProfile && prevProfile.city !== input.city) {
+    const [userCart] = await db
+      .select({ id: carts.id })
+      .from(carts)
+      .where(eq(carts.userId, userId))
+      .limit(1);
+    if (userCart) {
+      await db.delete(cartItems).where(eq(cartItems.cartId, userCart.id));
+      await db
+        .update(carts)
+        .set({ restaurantId: null, updatedAt: new Date() })
+        .where(eq(carts.id, userCart.id));
+    }
+  }
+
   return updated;
 }
 

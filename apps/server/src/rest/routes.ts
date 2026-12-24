@@ -1,12 +1,16 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import {
+  addGroupCartItem,
   addToCart,
   cancelOrder,
   checkRateLimit,
+  checkoutGroupCartToHostCart,
   createApiToken,
   createEvalToken,
+  createGroupCart,
   getChatSessionMessages,
+  getGroupCartByCode,
   getMenu,
   getOrder,
   getProfile,
@@ -30,6 +34,7 @@ import {
   ChatRequestSchema,
   CreateTokenSchema,
   EvalTokenSchema,
+  GroupCartItemSchema,
   LoginSchema,
   PlaceOrderSchema,
   ProfileUpdateSchema,
@@ -37,7 +42,7 @@ import {
   SignupSchema,
 } from '@twiggy/shared';
 import type { AppEnv } from '../env.js';
-import { extractBearerToken, requireAuth, SESSION_COOKIE_NAME } from '../middleware/auth.js';
+import { extractBearerToken, optionalAuth, requireAuth, SESSION_COOKIE_NAME } from '../middleware/auth.js';
 import type { OrderSimulator } from '../sim/simulator.js';
 import { runGenieTurn } from '../agent/genie.js';
 
@@ -324,6 +329,87 @@ export function createRestRouter(db: Db, env: AppEnv, simulator: OrderSimulator)
     }
   });
 
+  router.post('/api/group-carts', auth, async (req, res, next) => {
+    try {
+      const group_cart = await createGroupCart(db, req.authUser!.id);
+      res.status(201).json({ group_cart });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/api/group-carts/:code', optionalAuth(db), async (req, res, next) => {
+    try {
+      const code = z.string().trim().min(4).max(32).parse(req.params.code);
+      const group_cart = await getGroupCartByCode(
+        db,
+        req.authUser?.id ?? null,
+        code,
+        env.SIM_SPEED,
+      );
+      res.json({ group_cart });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/api/group-carts/:code/events', async (req, res, next) => {
+    try {
+      const code = z.string().trim().min(4).max(32).parse(req.params.code);
+      const group_cart = await getGroupCartByCode(db, null, code, env.SIM_SPEED);
+
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders?.();
+
+      const send = (status: string, at: string) => {
+        res.write(`event: status\ndata: ${JSON.stringify({ status, at })}\n\n`);
+      };
+
+      if (group_cart.order) {
+        send(group_cart.order.status, new Date().toISOString());
+        const unsubscribe = simulator.subscribe(group_cart.order.order_id, (event) => {
+          send(event.status, event.at);
+        });
+        const keepalive = setInterval(() => {
+          res.write(': keepalive\n\n');
+        }, 15000);
+        req.on('close', () => {
+          clearInterval(keepalive);
+          unsubscribe();
+          res.end();
+        });
+      } else {
+        res.write(': waiting\n\n');
+        res.end();
+      }
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/api/group-carts/:code/items', auth, async (req, res, next) => {
+    try {
+      const code = z.string().trim().min(4).max(32).parse(req.params.code);
+      const input = GroupCartItemSchema.parse(req.body);
+      const group_cart = await addGroupCartItem(db, req.authUser!.id, code, input);
+      res.json({ group_cart });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/api/group-carts/:code/checkout', auth, async (req, res, next) => {
+    try {
+      const code = z.string().trim().min(4).max(32).parse(req.params.code);
+      const cart = await checkoutGroupCartToHostCart(db, req.authUser!.id, code);
+      res.json({ cart });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/api/chat/sessions', auth, async (req, res, next) => {
     try {
       const sessions = await listUserChatSessions(db, req.authUser!.id);
@@ -361,6 +447,9 @@ export function createRestRouter(db: Db, env: AppEnv, simulator: OrderSimulator)
 
       const bearer = extractBearerToken(req) ?? undefined;
       const localPort = req.socket.localPort ?? env.PORT;
+      const host = req.get('host');
+      const origin =
+        req.header('origin') ?? (host ? `${req.protocol}://${host}` : undefined);
 
       await runGenieTurn({
         db,
@@ -368,6 +457,7 @@ export function createRestRouter(db: Db, env: AppEnv, simulator: OrderSimulator)
         userId: req.authUser!.id,
         bearerToken: bearer,
         mcpUrl: `http://127.0.0.1:${localPort}/mcp`,
+        origin,
         sessionId: input.session_id,
         message: input.message,
         consentAction: input.consent_action,

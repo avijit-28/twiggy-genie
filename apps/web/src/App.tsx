@@ -1,9 +1,11 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth';
+import { GenieChatProvider } from './lib/genieChat';
 import { LoginPage, OnboardingPage, SignupPage } from './pages/AuthPages';
 import { CartPage, ConfirmPage, RestaurantPage, SearchPage } from './pages/BrowsePages';
 import { GeniePage } from './pages/GeniePage';
+import { GroupOrderPage } from './pages/GroupOrderPage';
 import { HomePage } from './pages/HomePage';
 import { LandingPage } from './pages/LandingPage';
 import { OrderDetailPage, OrdersPage } from './pages/OrderPages';
@@ -39,7 +41,8 @@ function RootRoute() {
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <GenieChatProvider>
+        <BrowserRouter>
         <Routes>
           <Route path="/landing" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -93,6 +96,7 @@ export function App() {
               </Protected>
             }
           />
+          <Route path="/group/:code" element={<GroupOrderPage />} />
           <Route
             path="/orders"
             element={
@@ -128,6 +132,7 @@ export function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
+      </GenieChatProvider>
     </AuthProvider>
   );
 }

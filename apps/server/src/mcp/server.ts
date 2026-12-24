@@ -6,6 +6,7 @@ import {
   addToCart,
   cancelOrder,
   checkRateLimit,
+  createGroupCart,
   getMenu,
   getOrder,
   getUserByApiToken,
@@ -391,6 +392,37 @@ export function createUserMcpServer(
           status: cancelled.status,
         };
         return toolOk(`Order ${cancelled.order_id} cancelled.`, output);
+      } catch (err) {
+        return formatToolError(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    'create_group_order',
+    {
+      title: 'Create Group Order',
+      description:
+        'Create a shareable group order room and return its join/tracking link. Anyone with the link can view and track the group order without logging in.',
+      inputSchema: z.object({}),
+      outputSchema: z.object({
+        code: z.string(),
+        share_path: z.string(),
+        strictest_diet: z.string(),
+        excluded_allergens: z.array(z.string()),
+      }),
+      annotations: { readOnlyHint: false },
+    },
+    async () => {
+      try {
+        const group = await createGroupCart(db, userId);
+        const output = {
+          code: group.code,
+          share_path: `/group/${group.code}`,
+          strictest_diet: group.strictest_diet,
+          excluded_allergens: group.excluded_allergens,
+        };
+        return toolOk(`Group order created: /group/${group.code}`, output);
       } catch (err) {
         return formatToolError(err);
       }

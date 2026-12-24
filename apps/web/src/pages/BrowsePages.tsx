@@ -400,6 +400,25 @@ export function CartPage() {
       <div className="max-w-5xl mx-auto px-4 lg:px-8 py-8 grid lg:grid-cols-[1fr_340px] gap-6 items-start">
         <div className="space-y-4">
           <h1 className="font-serif-brand text-2xl text-[#1F1512]">Your cart</h1>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-[#75665F]">Ordering with friends? Share a group link.</p>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const res = await apiFetch<{ group_cart: { code: string } }>('/api/group-carts', {
+                    method: 'POST',
+                  });
+                  navigate(`/group/${res.group_cart.code}`);
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Could not start group order');
+                }
+              }}
+              className="rounded-full border border-[#F4600C] px-4 py-1.5 text-xs font-semibold text-[#F4600C] hover:bg-[#F4600C] hover:text-white transition-colors shrink-0"
+            >
+              Start group order
+            </button>
+          </div>
 
           {error && (
             <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-700">

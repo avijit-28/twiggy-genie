@@ -6,6 +6,7 @@ import {
   carts,
   confirmations,
   dishes,
+  groupCarts,
   orderItems,
   orders,
   profiles,
@@ -314,6 +315,7 @@ export async function placeOrder(
         etaMin: state.eta_min,
         schedule,
         addressSnapshot: state.profile.address,
+        groupCode: state.cart.groupCode ?? null,
         placedAt: now,
       })
       .returning();
@@ -335,6 +337,13 @@ export async function placeOrder(
       .set({ orderId: createdOrder.id })
       .where(eq(confirmations.id, consumed.id));
 
+    if (state.cart.groupCode) {
+      await tx
+        .update(groupCarts)
+        .set({ orderId: createdOrder.id, status: 'ORDERED', updatedAt: now })
+        .where(eq(groupCarts.code, state.cart.groupCode));
+    }
+
     // Clear cart after successful order creation.
     await tx.delete(cartItems).where(eq(cartItems.cartId, state.cart.id));
     await tx
@@ -343,6 +352,7 @@ export async function placeOrder(
         restaurantId: null,
         excludeAllergens: [],
         maxBudget: null,
+        groupCode: null,
         version: state.cart.version + 1,
         updatedAt: now,
       })
@@ -353,6 +363,7 @@ export async function placeOrder(
       status: 'PLACED' as const,
       total: state.total,
       eta_min: state.eta_min,
+      group_code: state.cart.groupCode ?? null,
       restaurant: state.restaurant,
       items: state.snapshots.map((i) => ({
         dish_id: i.dishId,

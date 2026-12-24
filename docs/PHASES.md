@@ -45,6 +45,13 @@ Goal: submitted with honest numbers.
 - [x] **4.5 Docs** (1h). README links and results, ARCHITECTURE.md matches the code.
 - [ ] **4.6 Submit** (1h). SUBMISSION.md. Finish at least 3 hours before the deadline.
 
+## Phase 5 (Post-Submission / Bonus & Polish)
+- [x] **5.1 Inline Live Order Stepper in Genie Chat (G3).** Subscribe `apps/web/src/pages/GeniePage.tsx` to `GET /api/orders/:id/events` SSE after `onOrder` so status updates stream inline in the chat bubble.
+- [x] **5.2 One-click "Order my usual" pill (G2).** Fetch `GET /api/me/usuals` on Genie load and surface a quick-action chip when past orders exist.
+- [x] **5.3 Time-of-day / Meal-aware suggestions.** Use `Asia/Kolkata` local time on Home and Genie empty states for breakfast, lunch, snack, and dinner picks.
+- [x] **5.4 Group orders via shared link.** Add `group_carts` / `group_cart_items` with `/group/:code` so friends can add items checked against host/group allergen & diet guardrails, create/share group links directly in Genie Chat (`create_group_order`), import into Genie Chat (`Import & Place in Genie Chat`), display the group link on `/orders/:id`, and allow anyone with `/group/:code` to view the food and live-track the order without logging in.
+- [x] **5.5 Eval pass-rate polish & multi-order Genie flow.** Address remaining edge cases in `evals/results/latest.md` (Intent #18 empty-cart `"make it two"`, Intent #38 soy refusal, Intents #7/#21 dairy-free under ₹350, Intent #34 dessert under ₹150), ~28 s LLM timeouts, strict city filtering, and multiple sequential orders in the same Genie Chat session.
+
 ## Cut list (cut from the top)
 0. Search, restaurant and cart pages, and the tracking map
 1. G2 usual-order memory

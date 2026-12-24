@@ -71,3 +71,34 @@ export function requireAuth(db: Db) {
     }
   };
 }
+
+export function optionalAuth(db: Db) {
+  return async (req: Request, _res: Response, next: NextFunction) => {
+    try {
+      const bearer = extractBearerToken(req);
+      if (bearer) {
+        const tokenUser = await getUserByApiToken(db, bearer);
+        if (tokenUser) {
+          req.authUser = {
+            id: tokenUser.id,
+            name: tokenUser.name,
+            email: tokenUser.email,
+          };
+          next();
+          return;
+        }
+      }
+
+      const sessionCookie = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+      if (sessionCookie) {
+        const sessionUser = await getUserBySessionToken(db, sessionCookie);
+        if (sessionUser) {
+          req.authUser = sessionUser;
+        }
+      }
+      next();
+    } catch {
+      next();
+    }
+  };
+}

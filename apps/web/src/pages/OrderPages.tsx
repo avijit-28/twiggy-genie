@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Check } from 'lucide-react';
+import { Check, Copy, Users } from 'lucide-react';
 import { Layout } from '../components/Layout';
 import { RevealOnScroll } from '../components/RevealOnScroll';
 import {
@@ -132,6 +132,7 @@ export function OrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [copiedGroupLink, setCopiedGroupLink] = useState(false);
 
   async function fetchOrder() {
     if (!id) return;
@@ -212,6 +213,41 @@ export function OrderDetailPage() {
                   {order.restaurant.name}, ₹{order.total}
                 </div>
               </div>
+
+              {order.group_code && (
+                <div className="rounded-2xl bg-white border border-[#F0E3D8] p-4 shadow-sm space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1F1512]">
+                    <Users className="h-4 w-4 text-[#F4600C]" />
+                    <span>Group order link (no login needed)</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FFF8F1] border border-[#F0E3D8] px-3 py-2 text-[11px]">
+                    <Link
+                      to={`/group/${order.group_code}`}
+                      className="font-mono text-[#F4600C] underline truncate"
+                    >
+                      {`${window.location.origin}/group/${order.group_code}`}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(
+                          `${window.location.origin}/group/${order.group_code}`,
+                        );
+                        setCopiedGroupLink(true);
+                        setTimeout(() => setCopiedGroupLink(false), 1500);
+                      }}
+                      className="inline-flex items-center gap-1 text-[#F4600C] font-semibold shrink-0"
+                    >
+                      {copiedGroupLink ? (
+                        <Check className="h-3.5 w-3.5" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      <span>{copiedGroupLink ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div
                 aria-live="polite"

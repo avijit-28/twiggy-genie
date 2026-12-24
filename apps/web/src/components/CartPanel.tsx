@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, Users } from 'lucide-react';
 import { apiFetch, type CartView } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { getFoodImage } from '../lib/foodImage';
@@ -15,8 +16,25 @@ export function CartPanel({
   onCtaClick?: () => void;
 }) {
   const { cart, setCart } = useAuth();
+  const navigate = useNavigate();
   const [busyDishId, setBusyDishId] = useState<string | null>(null);
+  const [startingGroup, setStartingGroup] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function startGroupOrder() {
+    setStartingGroup(true);
+    setError(null);
+    try {
+      const res = await apiFetch<{ group_cart: { code: string } }>('/api/group-carts', {
+        method: 'POST',
+      });
+      navigate(`/group/${res.group_cart.code}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start group order');
+    } finally {
+      setStartingGroup(false);
+    }
+  }
 
   async function updateQty(dishId: string, quantity: number) {
     setBusyDishId(dishId);
@@ -36,7 +54,18 @@ export function CartPanel({
 
   return (
     <div className="rounded-2xl bg-white border border-[#F0E3D8] p-5 shadow-sm">
-      <h2 className="font-serif-brand text-xl text-[#1F1512]">{title}</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-serif-brand text-xl text-[#1F1512]">{title}</h2>
+        <button
+          type="button"
+          disabled={startingGroup}
+          onClick={() => void startGroupOrder()}
+          className="inline-flex items-center gap-1 rounded-full border border-[#F0E3D8] px-2.5 py-1 text-[11px] font-semibold text-[#75665F] hover:border-[#F4600C] hover:text-[#F4600C] disabled:opacity-50"
+        >
+          <Users className="h-3 w-3" />
+          <span>{startingGroup ? 'Starting...' : 'Group order'}</span>
+        </button>
+      </div>
 
       {error && (
         <div className="mt-3 rounded-xl bg-red-50 border border-red-200 p-2.5 text-xs text-red-700">

@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db, OrderSchedule } from '@twiggy/db';
-import { orderItems, orders, restaurants } from '@twiggy/db';
+import { orderItems, orders, profiles, restaurants } from '@twiggy/db';
 import { AppError, type OrderStatus } from '@twiggy/shared';
 import { sanitizeText } from './guardrails/dish.js';
 
@@ -99,6 +99,7 @@ export async function getOrder(
       etaMin: orders.etaMin,
       schedule: orders.schedule,
       addressSnapshot: orders.addressSnapshot,
+      groupCode: orders.groupCode,
       placedAt: orders.placedAt,
       cancelledAt: orders.cancelledAt,
     })
@@ -140,6 +141,7 @@ export async function getOrder(
     eta_min: row.etaMin,
     eta_remaining_min: etaRemainingMinutes(row.schedule, currentStatus, simSpeed, now),
     address: row.addressSnapshot,
+    group_code: row.groupCode ?? null,
     placed_at: row.placedAt.toISOString(),
     cancelled_at: row.cancelledAt ? row.cancelledAt.toISOString() : null,
     timeline: buildTimeline(row.schedule, currentStatus, row.cancelledAt),
@@ -291,6 +293,12 @@ export async function getUsualOrders(
   userId: string,
   limit = 3,
 ): Promise<UsualOrderSummary[]> {
+  const [profile] = await db
+    .select({ city: profiles.city })
+    .from(profiles)
+    .where(eq(profiles.userId, userId))
+    .limit(1);
+
   const pastOrders = await db
     .select({
       id: orders.id,
@@ -301,7 +309,11 @@ export async function getUsualOrders(
     })
     .from(orders)
     .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
-    .where(eq(orders.userId, userId))
+    .where(
+      profile
+        ? and(eq(orders.userId, userId), eq(restaurants.city, profile.city))
+        : eq(orders.userId, userId),
+    )
     .orderBy(desc(orders.placedAt))
     .limit(30);
 

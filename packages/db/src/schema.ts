@@ -120,6 +120,7 @@ export const carts = pgTable('carts', {
   restaurantId: text('restaurant_id').references(() => restaurants.id, { onDelete: 'set null' }),
   excludeAllergens: text('exclude_allergens').array().notNull().default(sql`'{}'::text[]`),
   maxBudget: integer('max_budget'),
+  groupCode: text('group_code'),
   version: integer('version').notNull().default(1),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -189,6 +190,7 @@ export const orders = pgTable(
     etaMin: integer('eta_min').notNull(),
     schedule: jsonb('schedule').$type<OrderSchedule>().notNull(),
     addressSnapshot: text('address_snapshot').notNull(),
+    groupCode: text('group_code'),
     placedAt: timestamp('placed_at', { withTimezone: true }).defaultNow().notNull(),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   },
@@ -252,4 +254,46 @@ export const rateEvents = pgTable(
     at: timestamp('at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index('rate_events_key_at_idx').on(table.key, table.at)],
+);
+
+export const groupCarts = pgTable(
+  'group_carts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    code: text('code').notNull().unique(),
+    hostUserId: uuid('host_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    restaurantId: text('restaurant_id').references(() => restaurants.id, { onDelete: 'set null' }),
+    strictestDiet: dietEnum('strictest_diet').notNull().default('nonveg'),
+    excludedAllergens: text('excluded_allergens').array().notNull().default(sql`'{}'::text[]`),
+    status: text('status').notNull().default('OPEN'),
+    orderId: uuid('order_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('group_carts_host_idx').on(table.hostUserId)],
+);
+
+export const groupCartItems = pgTable(
+  'group_cart_items',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    groupCartId: uuid('group_cart_id')
+      .notNull()
+      .references(() => groupCarts.id, { onDelete: 'cascade' }),
+    dishId: text('dish_id')
+      .notNull()
+      .references(() => dishes.id, { onDelete: 'cascade' }),
+    addedByUserId: uuid('added_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    addedByName: text('added_by_name').notNull(),
+    quantity: integer('quantity').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('group_cart_items_cart_idx').on(table.groupCartId),
+    check('group_cart_items_quantity_check', sql`${table.quantity} >= 1 AND ${table.quantity} <= 20`),
+  ],
 );

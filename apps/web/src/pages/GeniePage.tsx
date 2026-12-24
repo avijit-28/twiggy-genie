@@ -6,29 +6,16 @@ import {
   MicOff,
   RotateCcw,
   ShieldCheck,
+  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { CartPanel } from '../components/CartPanel';
 import { Layout } from '../components/Layout';
-import { apiFetch, streamChat, type OrderConfirmation } from '../lib/api';
+import { apiFetch, formatOrderStatus } from '../lib/api';
 import { useAuth } from '../lib/auth';
-
-interface ToolStep {
-  name: string;
-  ok?: boolean;
-  summary?: string;
-  ms?: number;
-}
-
-interface ChatTurn {
-  id: string;
-  role: 'user' | 'assistant';
-  text: string;
-  tools?: ToolStep[];
-  preview?: OrderConfirmation;
-  order?: { order_id: string; status: string; total: number; eta_min: number };
-}
+import { useGenieChat } from '../lib/genieChat';
+import { getIstMealContext } from '../lib/mealTime';
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -41,20 +28,130 @@ interface SpeechRecognitionLike {
   stop: () => void;
 }
 
+const ORDER_STEPS = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const;
+
+function renderChatText(text: string): React.ReactNode {
+  const regex = /(https?:\/\/[^\s)]+|\/group\/[a-zA-Z0-9]+)/g;
+  const parts = text.split(regex);
+  if (parts.length === 1) return text;
+  return parts.map((part, idx) => {
+    if (/^https?:\/\/[^\s)]+$/.test(part)) {
+      return (
+        <a
+          key={idx}
+          href={part}
+          className="text-[#F4600C] underline break-all hover:text-[#ff7a33]"
+        >
+          {part}
+        </a>
+      );
+    }
+    if (/^\/group\/[a-zA-Z0-9]+$/.test(part)) {
+      return (
+        <Link
+          key={idx}
+          to={part}
+          className="text-[#F4600C] underline break-all hover:text-[#ff7a33]"
+        >
+          {`${window.location.origin}${part}`}
+        </Link>
+      );
+    }
+    return part;
+  });
+}
+
+function LiveOrderBubble({
+  order,
+}: {
+  order: { order_id: string; status: string; total: number; eta_min: number };
+}) {
+  const [status, setStatus] = useState(order.status);
+
+  useEffect(() => {
+    const es = new EventSource(`/api/orders/${order.order_id}/events`, {
+      withCredentials: true,
+    });
+    es.addEventListener('status', (ev) => {
+      try {
+        const data = JSON.parse((ev as MessageEvent).data) as { status?: string };
+        if (data.status) {
+          setStatus(data.status);
+          if (data.status === 'DELIVERED' || data.status === 'CANCELLED') {
+            es.close();
+          }
+        }
+      } catch {
+        // Ignore malformed event
+      }
+    });
+    return () => es.close();
+  }, [order.order_id]);
+
+  const currentIdx = ORDER_STEPS.indexOf(status as (typeof ORDER_STEPS)[number]);
+  const isCancelled = status === 'CANCELLED';
+
+  return (
+    <div className="rounded-2xl bg-[#1E8E4A]/15 border border-[#1E8E4A]/40 p-4 text-xs sm:text-sm text-[#FFF8F1] space-y-3 w-full max-w-md">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="font-semibold text-[#6EE79E]">
+            {isCancelled ? 'Order Cancelled' : `Order ${formatOrderStatus(status)}`}
+          </div>
+          <div className="text-xs text-[#E7D8CD]">
+            ₹{order.total} · ETA {order.eta_min} min
+          </div>
+        </div>
+        <Link
+          to={`/orders/${order.order_id}`}
+          className="rounded-full bg-[#1E8E4A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#18763d] shrink-0"
+        >
+          Track order →
+        </Link>
+      </div>
+
+      {!isCancelled && (
+        <div className="grid grid-cols-5 gap-1.5 pt-1">
+          {ORDER_STEPS.map((step, idx) => {
+            const done = currentIdx >= idx;
+            const active = currentIdx === idx && status !== 'DELIVERED';
+            return (
+              <div key={step} className="space-y-1">
+                <div
+                  className={`h-1.5 rounded-full transition-colors ${
+                    done ? 'bg-[#6EE79E]' : 'bg-[#FFF8F1]/15'
+                  } ${active ? 'animate-pulse' : ''}`}
+                />
+                <div className="text-[10px] text-center text-[#E7D8CD]/80 truncate">
+                  {formatOrderStatus(step)}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function GeniePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { cart, setCart, refreshCart } = useAuth();
-  const [sessionId, setSessionId] = useState<string | undefined>(() => {
-    return sessionStorage.getItem('twiggy_genie_session') ?? undefined;
-  });
-  const [turns, setTurns] = useState<ChatTurn[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(true);
+  const { cart } = useAuth();
+  const {
+    turns,
+    loadingHistory,
+    streaming,
+    error,
+    activePreview,
+    usuals,
+    sendMessage: sendGenieMessage,
+    startNewChat,
+    setError,
+  } = useGenieChat();
   const [input, setInput] = useState('');
-  const [streaming, setStreaming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [activePreview, setActivePreview] = useState<OrderConfirmation | null>(null);
   const [countdownSec, setCountdownSec] = useState<number | null>(null);
+  const meal = getIstMealContext();
 
   const [listening, setListening] = useState(false);
   const [autoSendVoice, setAutoSendVoice] = useState(false);
@@ -62,62 +159,6 @@ export function GeniePage() {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const initialQuerySent = useRef(false);
-
-  useEffect(() => {
-    let active = true;
-    async function loadExistingSession() {
-      try {
-        let targetId = sessionStorage.getItem('twiggy_genie_session') ?? undefined;
-        if (!targetId) {
-          const list = await apiFetch<{ sessions: Array<{ id: string }> }>('/api/chat/sessions');
-          targetId = list.sessions[0]?.id;
-        }
-        if (!targetId || !active) return;
-
-        const data = await apiFetch<{
-          session: { id: string };
-          messages: Array<{
-            id: string;
-            role: 'user' | 'assistant';
-            text: string;
-            toolCalls?: Array<{ name: string; ok: boolean; summary: string }>;
-          }>;
-        }>(`/api/chat/sessions/${targetId}`);
-
-        if (!active) return;
-        setSessionId(data.session.id);
-        sessionStorage.setItem('twiggy_genie_session', data.session.id);
-        setTurns(
-          data.messages.map((m) => ({
-            id: m.id,
-            role: m.role,
-            text: m.text,
-            tools: m.toolCalls?.map((tc) => ({
-              name: tc.name,
-              ok: tc.ok,
-              summary: tc.summary,
-            })),
-          })),
-        );
-      } catch {
-        // Ignore if no previous session or expired
-      } finally {
-        if (active) setLoadingHistory(false);
-      }
-    }
-    void loadExistingSession();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  function startNewChat() {
-    sessionStorage.removeItem('twiggy_genie_session');
-    setSessionId(undefined);
-    setTurns([]);
-    setActivePreview(null);
-    setError(null);
-  }
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -144,99 +185,16 @@ export function GeniePage() {
     text: string,
     consentAction?: 'place_order' | 'confirm_high_value',
   ) {
-    const clean = text.trim();
-    if (!clean || streaming) return;
-
-    setError(null);
-    setStreaming(true);
+    if (!text.trim() || streaming) return;
     setInput('');
-
-    const userId = `u-${Date.now()}`;
-    const assistantId = `a-${Date.now() + 1}`;
-    setTurns((prev) => [
-      ...prev,
-      { id: userId, role: 'user', text: clean },
-      { id: assistantId, role: 'assistant', text: '', tools: [] },
-    ]);
-
-    let finalReplyText = '';
-
-    try {
-      await streamChat(
-        {
-          session_id: sessionId,
-          message: clean,
-          consent_action: consentAction,
-        },
-        {
-          onSession: (sid) => {
-            setSessionId(sid);
-            sessionStorage.setItem('twiggy_genie_session', sid);
-          },
-          onTextDelta: (delta) => {
-            finalReplyText += delta;
-            setTurns((prev) =>
-              prev.map((t) => (t.id === assistantId ? { ...t, text: t.text + delta } : t)),
-            );
-          },
-          onToolStart: ({ name }) => {
-            setTurns((prev) =>
-              prev.map((t) =>
-                t.id === assistantId
-                  ? { ...t, tools: [...(t.tools ?? []), { name }] }
-                  : t,
-              ),
-            );
-          },
-          onToolEnd: ({ name, ok, summary, ms }) => {
-            setTurns((prev) =>
-              prev.map((t) => {
-                if (t.id !== assistantId) return t;
-                const tools = [...(t.tools ?? [])];
-                const idx = tools.findLastIndex((x) => x.name === name && x.ok === undefined);
-                if (idx >= 0) {
-                  tools[idx] = { name, ok, summary, ms };
-                } else {
-                  tools.push({ name, ok, summary, ms });
-                }
-                return { ...t, tools };
-              }),
-            );
-          },
-          onCart: (nextCart) => {
-            setCart(nextCart);
-          },
-          onPreview: (conf) => {
-            setActivePreview(conf);
-            setTurns((prev) =>
-              prev.map((t) => (t.id === assistantId ? { ...t, preview: conf } : t)),
-            );
-          },
-          onOrder: (ord) => {
-            setActivePreview(null);
-            void refreshCart();
-            setTurns((prev) =>
-              prev.map((t) => (t.id === assistantId ? { ...t, order: ord } : t)),
-            );
-          },
-          onError: (err) => {
-            setError(err.message);
-          },
-          onDone: () => {
-            if (speakReplies && finalReplyText && 'speechSynthesis' in window) {
-              window.speechSynthesis.cancel();
-              const utter = new SpeechSynthesisUtterance(finalReplyText);
-              utter.lang = 'en-IN';
-              window.speechSynthesis.speak(utter);
-            }
-          },
-        },
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to reach Genie');
-    } finally {
-      setStreaming(false);
-    }
+    await sendGenieMessage(text, consentAction, (finalReplyText) => {
+      if (speakReplies && finalReplyText && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(finalReplyText);
+        utter.lang = 'en-IN';
+        window.speechSynthesis.speak(utter);
+      }
+    });
   }
 
   useEffect(() => {
@@ -323,14 +281,33 @@ export function GeniePage() {
         >
           {/* Subtle voice & new chat controls */}
           <div className="flex items-center justify-between gap-3 pb-2 text-[11px] text-[#E7D8CD]/70">
-            <button
-              type="button"
-              onClick={startNewChat}
-              className="inline-flex items-center gap-1 hover:text-white"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>New chat</span>
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={startNewChat}
+                className="inline-flex items-center gap-1 hover:text-white"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>New chat</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const res = await apiFetch<{ group_cart: { code: string } }>('/api/group-carts', {
+                      method: 'POST',
+                    });
+                    navigate(`/group/${res.group_cart.code}`);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Could not start group order');
+                  }
+                }}
+                className="lg:hidden inline-flex items-center gap-1 hover:text-white"
+              >
+                <Users className="h-3 w-3" />
+                <span>Group order</span>
+              </button>
+            </div>
             <div className="flex items-center gap-3">
               <label className="inline-flex items-center gap-1.5 cursor-pointer">
                 <input
@@ -385,15 +362,25 @@ export function GeniePage() {
             <div aria-live="polite" className="flex-1 overflow-y-auto space-y-4 pr-1">
               {!loadingHistory && turns.length === 0 && (
                 <div className="rounded-2xl bg-[#2E2522] p-5 text-sm text-[#E7D8CD] space-y-3">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#F4600C]/20 text-[#F4600C] px-2.5 py-0.5 text-[11px] font-semibold">
+                    {meal.label}
+                  </div>
                   <p className="font-medium text-white">
-                    Ask me for anything — English or Hinglish. I check your diet, allergies, and budget before adding to cart.
+                    {meal.greeting}. Ask in English or Hinglish — your diet, allergies, and budget are always checked.
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {[
-                      'Order something spicy under ₹300, veg, within 30 minutes',
-                      'Order my usual',
-                      'Kuch meetha dikhao',
-                    ].map((s) => (
+                    {usuals[0] && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void sendMessage(`Order my usual from ${usuals[0]!.restaurant_name}`)
+                        }
+                        className="rounded-full bg-[#F4600C] text-white px-3.5 py-1.5 text-xs font-semibold hover:bg-[#d95308]"
+                      >
+                        Order my usual (₹{usuals[0].total})
+                      </button>
+                    )}
+                    {meal.suggestions.map((s) => (
                       <button
                         key={s}
                         type="button"
@@ -422,7 +409,7 @@ export function GeniePage() {
                     <div className="max-w-[90%] space-y-2.5">
                       {turn.text ? (
                         <div className="rounded-2xl bg-[#2E2522] px-4 py-3 text-xs sm:text-sm text-[#FFF8F1] whitespace-pre-wrap leading-relaxed">
-                          {turn.text}
+                          {renderChatText(turn.text)}
                         </div>
                       ) : streaming ? (
                         <div className="rounded-2xl bg-[#2E2522] px-4 py-3 text-xs sm:text-sm text-[#E7D8CD] inline-flex items-center gap-2">
@@ -500,22 +487,7 @@ export function GeniePage() {
                         </div>
                       )}
 
-                      {turn.order && (
-                        <div className="rounded-2xl bg-[#1E8E4A]/20 border border-[#1E8E4A]/40 p-4 text-xs sm:text-sm text-[#FFF8F1] flex items-center justify-between gap-3">
-                          <div>
-                            <div className="font-semibold text-[#6EE79E]">Order Placed!</div>
-                            <div className="text-xs text-[#E7D8CD]">
-                              ₹{turn.order.total} · ETA {turn.order.eta_min} min
-                            </div>
-                          </div>
-                          <Link
-                            to={`/orders/${turn.order.order_id}`}
-                            className="rounded-full bg-[#1E8E4A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#18763d]"
-                          >
-                            Track order →
-                          </Link>
-                        </div>
-                      )}
+                      {turn.order && <LiveOrderBubble order={turn.order} />}
                     </div>
                   )}
                 </div>
@@ -527,6 +499,20 @@ export function GeniePage() {
           {error && (
             <div className="mt-2 rounded-xl bg-red-900/60 border border-red-500/40 px-3.5 py-2 text-xs text-red-100">
               {error}
+            </div>
+          )}
+
+          {usuals[0] && turns.length > 0 && !streaming && (
+            <div className="pt-2 flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  void sendMessage(`Order my usual from ${usuals[0]!.restaurant_name}`)
+                }
+                className="rounded-full bg-[#2E2522] border border-[#F4600C]/40 px-3 py-1 text-[11px] font-medium text-[#FFF8F1] hover:border-[#F4600C]"
+              >
+                Order my usual: {usuals[0].items.map((i) => i.name).join(', ')} (₹{usuals[0].total})
+              </button>
             </div>
           )}
 

@@ -180,3 +180,8 @@ export const ChatRequestSchema = z.object({
   consent_action: z.enum(['place_order', 'confirm_high_value']).optional(),
 });
 
+export const GroupCartItemSchema = z.object({
+  dish_id: z.string().trim().min(1).max(32),
+  quantity: z.number().int().min(1).max(20).default(1),
+});
+
