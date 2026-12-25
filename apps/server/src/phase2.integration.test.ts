@@ -291,6 +291,7 @@ describe('Phase 2 Cart, Confirmation, Orders, Simulator & MCP integration', () =
     expect(names).toEqual([
       'add_to_cart',
       'cancel_order',
+      'create_group_order',
       'get_menu',
       'place_order',
       'preview_order',

@@ -138,7 +138,9 @@ Bearer token required (`401` before MCP handling). **9 tools**:
 - `b186fa9` — `feat(web): replace Genie sparkles icon with genie silhouette icon`
 - `989d81f` — `fix(web): sync search query prop updates and clear genie session on logout`
 - `37a9b53` — `fix(web): streamline landing page CTAs, inline submit, and solid card buttons`
-- `0167b69` — `feat(web): add scroll-reveal, page transition, and interactive animations across all pages` (`origin/main` synced)
+- `0167b69` — `feat(web): add scroll-reveal, page transition, and interactive animations across all pages`
+- `8732349` — `docs: update memory.md, submission checklist, and add web design mockups`
+- `eb53160` — `feat: complete Phase 5, public group order tracking, Genie group links, and update docs` (`origin/main` synced)
 - **Phase 4 Completed (`evals/`, red-team, security audit, docs):**
   - `evals/cases.ts`, `evals/check.ts` (independent raw-dataset checker), `evals/run.ts`, `evals/check.test.ts` (`3/3`).
   - `apps/server/src/phase4.redteam.test.ts` (`4/4` covering all 12 `GUARDRAILS.md` traps).

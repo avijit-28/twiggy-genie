@@ -210,6 +210,7 @@ const MCP_TOOLS = [
   'place_order',
   'track_order',
   'cancel_order',
+  'create_group_order',
 ];
 
 export function ConnectPage() {

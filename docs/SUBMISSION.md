@@ -5,7 +5,7 @@
 - [x] Fresh clone runs with only the README
 - [x] `POST /api/eval/token` works for all four diets and every city
 - [x] `/mcp` works with that token from a real client
-- [x] 8 tools, exact names, input and output schemas
+- [x] 8 core tools (+ `create_group_order` in Phase 5), exact names, input and output schemas
 - [x] `place_order` refuses bad, expired and reused ids
 - [x] Trap list passes on the live server
 - [x] `pnpm eval` ran ≥ 25 intents; real numbers in README

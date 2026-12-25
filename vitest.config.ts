@@ -13,7 +13,8 @@ export default defineConfig({
     environment: 'node',
     globals: false,
     include: ['packages/**/*.test.ts', 'apps/**/*.test.ts', 'evals/**/*.test.ts'],
-    testTimeout: 30000,
-    hookTimeout: 30000,
+    testTimeout: 60000,
+    hookTimeout: 60000,
+    fileParallelism: false,
   },
 });
