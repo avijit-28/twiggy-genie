@@ -5,9 +5,11 @@ interface AuthContextValue {
   user: AuthUser | null;
   profile: UserProfile | null;
   cart: CartView | null;
+  walletBalance: number | null;
   loading: boolean;
   refreshMe: () => Promise<void>;
   refreshCart: () => Promise<void>;
+  refreshWallet: () => Promise<void>;
   setCart: React.Dispatch<React.SetStateAction<CartView | null>>;
   logout: () => Promise<void>;
 }
@@ -18,6 +20,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [cart, setCart] = useState<CartView | null>(null);
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   const refreshCart = useCallback(async () => {
@@ -29,20 +32,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const refreshWallet = useCallback(async () => {
+    try {
+      const res = await apiFetch<{ balance: number }>('/api/wallet?limit=1');
+      setWalletBalance(res.balance);
+    } catch {
+      setWalletBalance(null);
+    }
+  }, []);
+
   const refreshMe = useCallback(async () => {
     try {
       const res = await apiFetch<{ user: AuthUser; profile: UserProfile }>('/api/me/profile');
       setUser(res.user);
       setProfile(res.profile);
-      await refreshCart();
+      void Promise.all([refreshCart(), refreshWallet()]);
     } catch {
       setUser(null);
       setProfile(null);
       setCart(null);
+      setWalletBalance(null);
     } finally {
       setLoading(false);
+      const preloader = document.getElementById('tg-preloader');
+      if (preloader && !preloader.classList.contains('hide')) {
+        preloader.classList.add('hide');
+        window.setTimeout(() => preloader.remove(), 450);
+      }
     }
-  }, [refreshCart]);
+  }, [refreshCart, refreshWallet]);
 
   useEffect(() => {
     void refreshMe();
@@ -54,11 +72,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setProfile(null);
     setCart(null);
+    setWalletBalance(null);
   }, []);
 
   return (
     <AuthContext.Provider
-      value={{ user, profile, cart, loading, refreshMe, refreshCart, setCart, logout }}
+      value={{
+        user,
+        profile,
+        cart,
+        walletBalance,
+        loading,
+        refreshMe,
+        refreshCart,
+        refreshWallet,
+        setCart,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

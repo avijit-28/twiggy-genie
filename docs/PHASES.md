@@ -52,6 +52,12 @@ Goal: submitted with honest numbers.
 - [x] **5.4 Group orders via shared link.** Add `group_carts` / `group_cart_items` with `/group/:code` so friends can add items checked against host/group allergen & diet guardrails, create/share group links directly in Genie Chat (`create_group_order`), import into Genie Chat (`Import & Place in Genie Chat`), display the group link on `/orders/:id`, and allow anyone with `/group/:code` to view the food and live-track the order without logging in.
 - [x] **5.5 Eval pass-rate polish & multi-order Genie flow.** Address remaining edge cases in `evals/results/latest.md` (Intent #18 empty-cart `"make it two"`, Intent #38 soy refusal, Intents #7/#21 dairy-free under ₹350, Intent #34 dessert under ₹150), ~28 s LLM timeouts, strict city filtering, and multiple sequential orders in the same Genie Chat session.
 
+## Phase 6 (Optional Wallet, Payment & Geo Verification)
+- [x] **6.1 Geo & City-Address Cross-Verification.** Add `packages/core/src/geo.ts` (PIN prefix + conflicting city/alias validation, Nominatim forward/reverse geocoding with `use current location` GPS helper), `POST /api/location/reverse`, `Permissions-Policy: geolocation=(self)`, and UI verification on `ProfilePage` and `OnboardingPage`.
+- [x] **6.2 Optional Wallet & Payment System.** Add `wallets` & `wallet_transactions` ledger tables, `payment_method` (`cod` | `wallet` | `direct_upi`) & `payment_status` (`PENDING` | `PAID` | `REFUNDED`) on `orders`, atomic wallet debit in `placeOrder`, auto-refund on `cancelOrder`, `GET /api/wallet`, `POST /api/wallet/topup`, `wallet` MCP tool (`balance` | `history` | `topup`), Genie chat awareness, and Web UI payment/wallet controls.
+- [x] **6.3 UI, Map & Genie Polish.** Fix `RevealOnScroll`, `/signup` route transitions, `GeniePage` Markdown & 20s fallback, navbar live Wallet pill, and Leaflet + OpenStreetMap `OrderTrackingMap`.
+- [x] **6.4 Animated Landing Page Redesign.** Implement `docs/LANDING.md` and `docs/ANIMATIONS.md` in `LandingPage.tsx` + scoped `landing.css` + `public/landing/assets/` (hero `#spice` sparks, 4 Genie poses/orbs, sticky `How it works` with 5-stage `Placed`→`Delivered` dot sequence, `Popular dishes` tilt cards, `#mcp` terminal demo, and `sessionStorage.wish` login handoff).
+
 ## Cut list (cut from the top)
 0. Search, restaurant and cart pages, and the tracking map
 1. G2 usual-order memory

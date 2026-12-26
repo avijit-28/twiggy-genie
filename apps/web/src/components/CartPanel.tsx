@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Users } from 'lucide-react';
 import { apiFetch, type CartView } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { applyOptimisticQty } from '../lib/cartOptimistic';
 import { getFoodImage } from '../lib/foodImage';
 import { VegMark } from './VegMark';
 
@@ -10,10 +11,12 @@ export function CartPanel({
   title = 'Live cart',
   ctaLabel = 'Review order',
   onCtaClick,
+  hideHeader = false,
 }: {
   title?: string;
   ctaLabel?: string;
   onCtaClick?: () => void;
+  hideHeader?: boolean;
 }) {
   const { cart, setCart } = useAuth();
   const navigate = useNavigate();
@@ -37,8 +40,10 @@ export function CartPanel({
   }
 
   async function updateQty(dishId: string, quantity: number) {
+    const previousCart = cart;
     setBusyDishId(dishId);
     setError(null);
+    setCart(applyOptimisticQty(cart, dishId, quantity));
     try {
       const res = await apiFetch<{ cart: CartView }>('/api/cart/items', {
         method: 'POST',
@@ -46,6 +51,7 @@ export function CartPanel({
       });
       setCart(res.cart);
     } catch (err) {
+      setCart(previousCart);
       setError(err instanceof Error ? err.message : 'Could not update cart');
     } finally {
       setBusyDishId(null);
@@ -53,19 +59,27 @@ export function CartPanel({
   }
 
   return (
-    <div className="rounded-2xl bg-white border border-[#F0E3D8] p-5 shadow-sm">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-serif-brand text-xl text-[#1F1512]">{title}</h2>
-        <button
-          type="button"
-          disabled={startingGroup}
-          onClick={() => void startGroupOrder()}
-          className="inline-flex items-center gap-1 rounded-full border border-[#F0E3D8] px-2.5 py-1 text-[11px] font-semibold text-[#75665F] hover:border-[#F4600C] hover:text-[#F4600C] disabled:opacity-50"
-        >
-          <Users className="h-3 w-3" />
-          <span>{startingGroup ? 'Starting...' : 'Group order'}</span>
-        </button>
-      </div>
+    <div
+      className={
+        hideHeader
+          ? 'bg-transparent'
+          : 'rounded-2xl bg-white border border-[#F0E3D8] p-5 shadow-sm'
+      }
+    >
+      {!hideHeader && (
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-serif-brand text-xl text-[#1F1512]">{title}</h2>
+          <button
+            type="button"
+            disabled={startingGroup}
+            onClick={() => void startGroupOrder()}
+            className="inline-flex items-center gap-1 rounded-full border border-[#F0E3D8] px-2.5 py-1 text-[11px] font-semibold text-[#75665F] hover:border-[#F4600C] hover:text-[#F4600C] disabled:opacity-50"
+          >
+            <Users className="h-3 w-3" />
+            <span>{startingGroup ? 'Starting...' : 'Group order'}</span>
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="mt-3 rounded-xl bg-red-50 border border-red-200 p-2.5 text-xs text-red-700">

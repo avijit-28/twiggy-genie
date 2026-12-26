@@ -56,7 +56,8 @@ export interface GroupCartView {
     placed_at: string;
     cancelled_at: string | null;
     total: number;
-    restaurant: { id: string; name: string };
+    restaurant: { id: string; name: string; lat: number; lng: number };
+    delivery_coords: { lat: number; lng: number } | null;
     items: Array<{ dish_id: string; name: string; price: number; quantity: number }>;
     timeline: Array<{ status: string; at: string; completed: boolean }>;
   } | null;
@@ -163,6 +164,10 @@ export async function getGroupCartByCode(
         id: orders.id,
         restaurantId: orders.restaurantId,
         restaurantName: restaurants.name,
+        restaurantLat: restaurants.lat,
+        restaurantLng: restaurants.lng,
+        deliveryLat: profiles.lat,
+        deliveryLng: profiles.lng,
         total: orders.total,
         status: orders.status,
         etaMin: orders.etaMin,
@@ -172,6 +177,7 @@ export async function getGroupCartByCode(
       })
       .from(orders)
       .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+      .leftJoin(profiles, eq(orders.userId, profiles.userId))
       .where(eq(orders.id, cart.orderId))
       .limit(1);
 
@@ -199,7 +205,13 @@ export async function getGroupCartByCode(
         restaurant: {
           id: ord.restaurantId,
           name: sanitizeText(ord.restaurantName),
+          lat: ord.restaurantLat,
+          lng: ord.restaurantLng,
         },
+        delivery_coords:
+          ord.deliveryLat != null && ord.deliveryLng != null
+            ? { lat: ord.deliveryLat, lng: ord.deliveryLng }
+            : null,
         items: ordItems.map((i) => ({ ...i, name: sanitizeText(i.name) })),
         timeline: buildTimeline(ord.schedule, currentStatus, ord.cancelledAt),
       };

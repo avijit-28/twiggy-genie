@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Check, Copy, ShieldCheck, Users } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { OrderTrackingMap } from '../components/OrderTrackingMap';
 import { VegMark } from '../components/VegMark';
 import { apiFetch, formatOrderStatus, type CartView } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -42,7 +43,8 @@ interface GroupCartView {
     placed_at: string;
     cancelled_at: string | null;
     total: number;
-    restaurant: { id: string; name: string };
+    restaurant: { id: string; name: string; lat?: number; lng?: number };
+    delivery_coords?: { lat: number; lng: number } | null;
     items: Array<{ dish_id: string; name: string; price: number; quantity: number }>;
     timeline: Array<{ status: string; at: string; completed: boolean }>;
   } | null;
@@ -124,14 +126,6 @@ export function GroupOrderPage() {
   }
 
   const order = group?.order ?? null;
-  const riderPoint =
-    order?.status === 'DELIVERED'
-      ? { x: 460, y: 80 }
-      : order?.status === 'OUT_FOR_DELIVERY'
-        ? { x: 300, y: 180 }
-        : order?.status === 'PREPARING'
-          ? { x: 240, y: 240 }
-          : { x: 110, y: 310 };
 
   return (
     <Layout minimal={!user}>
@@ -239,40 +233,17 @@ export function GroupOrderPage() {
               </div>
 
               <div className="space-y-4">
-                <div className="rounded-2xl bg-[#EAF0E8] border border-[#F0E3D8] overflow-hidden relative h-56 sm:h-72 lg:h-[340px]">
-                  <svg
-                    viewBox="0 0 560 360"
-                    className="w-full h-full"
-                    role="img"
-                    aria-label="Group delivery route illustration"
-                  >
-                    {[40, 150, 260, 370, 480].map((x) => (
-                      <line key={`vx-${x}`} x1={x} y1="0" x2={x} y2="360" stroke="#FFF8F1" strokeWidth="10" />
-                    ))}
-                    {[80, 180, 280].map((y) => (
-                      <line key={`hy-${y}`} x1="0" y1={y} x2="560" y2={y} stroke="#FFF8F1" strokeWidth="10" />
-                    ))}
-                    <polyline
-                      points="80,310 240,310 240,180 370,180 370,80 460,80"
-                      fill="none"
-                      stroke="#F4600C"
-                      strokeWidth="5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <circle cx="80" cy="310" r="10" fill="#FFF8F1" stroke="#1F1512" strokeWidth="3" />
-                    <circle cx="460" cy="80" r="10" fill="#1F1512" />
-                    <circle
-                      cx={riderPoint.x}
-                      cy={riderPoint.y}
-                      r="11"
-                      fill="#F4600C"
-                      stroke="#FFF8F1"
-                      strokeWidth="3"
-                      style={{ transition: 'cx 0.7s ease-out, cy 0.7s ease-out' }}
-                    />
-                  </svg>
-                </div>
+                <OrderTrackingMap
+                  restaurantName={order.restaurant.name}
+                  restaurantCoords={
+                    order.restaurant.lat != null && order.restaurant.lng != null
+                      ? { lat: order.restaurant.lat, lng: order.restaurant.lng }
+                      : null
+                  }
+                  deliveryCoords={order.delivery_coords ?? null}
+                  status={order.status}
+                  etaRemainingMin={order.eta_remaining_min}
+                />
 
                 <div className="rounded-2xl bg-white border border-[#F0E3D8] p-5 shadow-sm space-y-3">
                   <h3 className="font-serif-brand text-lg text-[#1F1512]">Food in this group order</h3>

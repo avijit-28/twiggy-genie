@@ -96,6 +96,24 @@ export interface OrderConfirmation {
   warnings: string[];
 }
 
+export type PaymentMethod = 'cod' | 'wallet' | 'direct_upi';
+export type PaymentStatus = 'PENDING' | 'PAID' | 'REFUNDED';
+
+export interface WalletTransaction {
+  id: string;
+  type: 'CREDIT' | 'DEBIT' | 'REFUND';
+  amount: number;
+  balance_after: number;
+  order_id: string | null;
+  note: string;
+  created_at: string;
+}
+
+export interface WalletView {
+  balance: number;
+  transactions: WalletTransaction[];
+}
+
 export interface OrderSummary {
   order_id: string;
   restaurant: { id: string; name: string };
@@ -103,11 +121,15 @@ export interface OrderSummary {
   status: string;
   eta_min: number;
   eta_remaining_min: number;
+  payment_method?: PaymentMethod;
+  payment_status?: PaymentStatus;
   placed_at: string;
   can_cancel: boolean;
 }
 
 export interface OrderDetail extends OrderSummary {
+  restaurant: { id: string; name: string; lat?: number; lng?: number };
+  delivery_coords?: { lat: number; lng: number } | null;
   items: Array<{ dish_id: string; name: string; price: number; quantity: number }>;
   address: string;
   group_code?: string | null;

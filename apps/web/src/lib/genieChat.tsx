@@ -43,7 +43,7 @@ interface GenieChatContextValue {
 const GenieChatContext = createContext<GenieChatContextValue | null>(null);
 
 export function GenieChatProvider({ children }: { children: React.ReactNode }) {
-  const { user, setCart, refreshCart } = useAuth();
+  const { user, setCart, refreshCart, refreshWallet } = useAuth();
   const [sessionId, setSessionId] = useState<string | undefined>(() => {
     return sessionStorage.getItem('twiggy_genie_session') ?? undefined;
   });
@@ -210,6 +210,7 @@ export function GenieChatProvider({ children }: { children: React.ReactNode }) {
             onOrder: (ord) => {
               setActivePreview(null);
               void refreshCart();
+              void refreshWallet();
               setTurns((prev) =>
                 prev.map((t) => (t.id === assistantId ? { ...t, order: ord } : t)),
               );
@@ -218,6 +219,7 @@ export function GenieChatProvider({ children }: { children: React.ReactNode }) {
               setError(err.message);
             },
             onDone: () => {
+              void refreshWallet();
               if (finalReplyText) {
                 onReplyDone?.(finalReplyText);
               }
@@ -230,7 +232,7 @@ export function GenieChatProvider({ children }: { children: React.ReactNode }) {
         setStreaming(false);
       }
     },
-    [sessionId, streaming, setCart, refreshCart],
+    [sessionId, streaming, setCart, refreshCart, refreshWallet],
   );
 
   return (

@@ -1,24 +1,42 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth';
 import { GenieChatProvider } from './lib/genieChat';
 import { LoginPage, OnboardingPage, SignupPage } from './pages/AuthPages';
-import { CartPage, ConfirmPage, RestaurantPage, SearchPage } from './pages/BrowsePages';
-import { GeniePage } from './pages/GeniePage';
-import { GroupOrderPage } from './pages/GroupOrderPage';
 import { HomePage } from './pages/HomePage';
 import { LandingPage } from './pages/LandingPage';
-import { OrderDetailPage, OrdersPage } from './pages/OrderPages';
-import { ConnectPage, ProfilePage } from './pages/SettingsPages';
+
+const GeniePage = lazy(() => import('./pages/GeniePage').then((m) => ({ default: m.GeniePage })));
+const GroupOrderPage = lazy(() =>
+  import('./pages/GroupOrderPage').then((m) => ({ default: m.GroupOrderPage })),
+);
+const SearchPage = lazy(() =>
+  import('./pages/BrowsePages').then((m) => ({ default: m.SearchPage })),
+);
+const RestaurantPage = lazy(() =>
+  import('./pages/BrowsePages').then((m) => ({ default: m.RestaurantPage })),
+);
+const CartPage = lazy(() => import('./pages/BrowsePages').then((m) => ({ default: m.CartPage })));
+const ConfirmPage = lazy(() =>
+  import('./pages/BrowsePages').then((m) => ({ default: m.ConfirmPage })),
+);
+const OrdersPage = lazy(() =>
+  import('./pages/OrderPages').then((m) => ({ default: m.OrdersPage })),
+);
+const OrderDetailPage = lazy(() =>
+  import('./pages/OrderPages').then((m) => ({ default: m.OrderDetailPage })),
+);
+const ProfilePage = lazy(() =>
+  import('./pages/SettingsPages').then((m) => ({ default: m.ProfilePage })),
+);
+const ConnectPage = lazy(() =>
+  import('./pages/SettingsPages').then((m) => ({ default: m.ConnectPage })),
+);
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[#FFF8F1] flex items-center justify-center text-sm text-[#75665F]">
-        Loading Twiggy Genie...
-      </div>
-    );
+    return null;
   }
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -29,11 +47,7 @@ function Protected({ children }: { children: React.ReactNode }) {
 function RootRoute() {
   const { user, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="min-h-screen bg-[#FFF8F1] flex items-center justify-center text-sm text-[#75665F]">
-        Loading Twiggy Genie...
-      </div>
-    );
+    return null;
   }
   return user ? <HomePage /> : <LandingPage />;
 }
@@ -43,6 +57,7 @@ export function App() {
     <AuthProvider>
       <GenieChatProvider>
         <BrowserRouter>
+        <Suspense fallback={<div className="min-h-screen bg-[#FFF8F1]" />}>
         <Routes>
           <Route path="/landing" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -131,6 +146,7 @@ export function App() {
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
       </GenieChatProvider>
     </AuthProvider>

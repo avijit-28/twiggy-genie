@@ -22,7 +22,7 @@ Type: **Merriweather** 900 for the wordmark and headings, **Inter** for everythi
 
 ## Layout
 - Phone: bottom tabs (Home, Genie, Orders, Profile). Primary action pinned at the bottom.
-- Desktop (≥ 1024px): left navigation, dark chat in the middle, **live cart** 360px on the right (`16-desktop-genie.png`). Other pages keep a centred column.
+- Desktop (≥ 1024px): fixed metallic-blur top navigation, dark chat in the middle, **live cart** 360px sticky on the right (`16-desktop-genie.png`). Other pages keep a centred column. Page-specific stylesheets: `landing.css`, `auth.css`, `home.css`, `appPages.css`, plus `#tg-preloader` and Genie SVG favicon in `index.html`.
 
 ## Screens
 | File | Route | Notes |
@@ -33,10 +33,11 @@ Type: **Merriweather** 900 for the wordmark and headings, **Inter** for everythi
 | `04-restaurant.png` | `/restaurants/:id` | menu filtered by profile |
 | `05-cart.png` | `/cart` | quantities, total |
 | `06-confirm.png` | `/confirm` | checks, expiry countdown, Place order |
-| `07-tracking.png` | `/orders/:id` | timeline, decorative map, cancel rule |
+| `07-tracking.png` | `/orders/:id` | timeline, live Leaflet/OpenStreetMap road-route tracking map, cancel rule |
+| — | `/group/:code` | public group order tracking with same live road-route map & SSE status |
 | `08-orders.png` | `/orders` | history, reorder |
-| `09-profile.png` | `/profile` | diet, allergies, budget, address |
-| `10-mcp.png` | `/connect` | endpoint, token, 8 tools |
+| `09-profile.png` | `/profile` | diet, allergies, budget, address, fixed-height scrollable Twiggy Wallet |
+| `10-mcp.png` | `/connect` | endpoint, token (instant optimistic revoke), 10 tools |
 | `11-login.png` | `/login` | `/signup` uses the same layout plus a name field |
 | `12-onboarding.png` | `/onboarding` | first-run profile |
 | `13-blocked.png` | `/genie` | allergen refusal with alternatives |

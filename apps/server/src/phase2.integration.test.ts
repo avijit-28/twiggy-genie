@@ -298,6 +298,7 @@ describe('Phase 2 Cart, Confirmation, Orders, Simulator & MCP integration', () =
       'search_restaurants',
       'track_order',
       'view_cart',
+      'wallet',
     ]);
 
     const searchRes = await client.callTool({

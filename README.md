@@ -2,7 +2,7 @@
 
 Order food from any AI assistant over MCP, or from Genie, Twiggy's own web chat.
 
-> Status: **Phases 1–5 complete & deployed on Render** — 58/58 tests passing (including 12 red-team guardrail traps) and 40/40 evals run with **0 guardrail violations**.
+> Status: **Phases 1–6 complete & deployed on Render** — 67/67 tests passing across 13 suites (including 12 red-team guardrail traps, geo/city validation, and Twiggy Wallet) and 40/40 evals run with **0 guardrail violations**.
 
 ## Live links
 | What | URL |
@@ -48,6 +48,7 @@ npx @modelcontextprotocol/inspector
 cp .env.example .env        # fill in values
 pnpm install
 pnpm db:migrate && pnpm db:seed
+pnpm build                  # build shared, db, core, web, and server
 pnpm dev                    # api + web on http://localhost:3000
 pnpm test
 pnpm eval                   # writes evals/results/latest.md
@@ -70,21 +71,21 @@ Full 40-intent evaluation ([evals/results/latest.md](evals/results/latest.md), b
 |---|---|---|
 | **M1** Auth & profile | Done | Email/password signup & login (`httpOnly` cookie), profile with diet (`veg`, `jain`, `eggetarian`, `nonveg`), allergens, city, address, and budget. Per-user isolation enforced in DB queries. |
 | **M2** Commerce API | Done | Search with cuisine, veg/Jain, price, spice, rating, open-now, and haversine+prep ETA filters; closed-restaurant blocking; order lifecycle `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` + `CANCELLED`. |
-| **M3** MCP server | Done | Streamable HTTP at `/mcp` with bearer auth and all 8 exact tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`) with Zod schemas and single-use `confirmation_id`. |
+| **M3** MCP server | Done | Streamable HTTP at `/mcp` with bearer auth and all 8 core tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`) plus `create_group_order` and `wallet` (10 tools total) with Zod schemas and single-use `confirmation_id`. |
 | **M4** Genie agent | Done | Multi-turn natural-language ordering via MCP client, clarifying questions on ambiguous prompts, cart preview before ordering, explicit `"yes"` consent gate. |
 | **M5** Guardrails in code | Done | Fail-closed allergen & diet checks in `packages/core/src/guardrails/dish.ts`, >₹2,000 high-value confirmation gate, and prompt-injection mitigation (restaurant descriptions never returned to model/API). |
 | **M6** Evals | Done | Reproducible 40-intent suite (`pnpm eval`) with 0 guardrail violations; baseline and final runs committed in `evals/results/`. |
 | **G1** Streaming + tool trace | Done | SSE streaming in `/api/chat` with live `tool_start` / `tool_end` chips in Genie UI. |
-| **G2** Preference memory | Done | Past-order "usuals" lookup (`GET /api/me/usuals`) passed into Genie context. |
-| **G3** Live order tracking (SSE) | Partial | SSE endpoint `GET /api/orders/:id/events` pushes live transitions on `/orders/:id`; Genie chat currently links to `/orders/:id` rather than embedding an inline live stepper. |
+| **G2** Preference memory | Done | Past-order "usuals" lookup (`GET /api/me/usuals`) passed into Genie context with one-click "Order my usual" pill. |
+| **G3** Live order tracking (SSE) | Done | SSE endpoint `GET /api/orders/:id/events` pushes live transitions both on `/orders/:id` (with Leaflet map) and inline in Genie chat (`LiveOrderBubble`). |
 | **Bonus** Voice & Hinglish | Done | Browser speech-to-text & text-to-speech (`en-IN`) in Genie chat; Hinglish understanding and confirmation phrases (`haan`, `kar do`, `teekha`, etc.). |
-| **Bonus** Group orders / Time-of-day | Not implemented | Left out to prioritize guardrail reliability and evals. |
+| **Bonus** Group orders & Time-of-day | Done | Shareable `/group/:code` group carts (`create_group_order` tool) enforcing strictest diet & unioned allergens; IST meal-time suggestions on Home & Genie; plus Twiggy Wallet & GPS/city-address verification. |
 
 ## Verification & Tests
 ```bash
 pnpm test
 ```
-Latest full run: **10 test files passed, 58/58 tests passed** (`eta`, `orders`, `dish` guardrails, `consent`, `seed`, `eval/check`, Phase 1 HTTP integration, Phase 2 cart/confirmation/MCP integration, Phase 3 Genie consent loop, and Phase 4 12-trap red-team suite).
+Latest full run: **13 test files passed, 67/67 tests passed** (`eta`, `orders`, `dish` guardrails, `geo`, `wallet`, `consent`, `seed`, `eval/check`, Phase 1 HTTP integration, Phase 2 cart/confirmation/MCP integration, Phase 3 Genie consent loop, Phase 4 12-trap red-team suite, and Phase 6 wallet integration).
 
 ## AI Usage Log
 - **Tools used:** AI coding assistants were used to scaffold the TypeScript monorepo (`apps/server`, `apps/web`, `packages/*`), Drizzle schema, React UI components, and Vitest test suites.

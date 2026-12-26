@@ -4,8 +4,98 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Twiggy Genie — Safe AI Food Ordering</title>
+    <link rel="icon" type="image/webp" href="/landing/assets/genie/biryani.webp" />
+    <link rel="apple-touch-icon" href="/landing/assets/genie/biryani.webp" />
+    <style>
+      #tg-preloader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        background: radial-gradient(80% 80% at 50% 45%, #5a2440, #2a1220 45%, #19120D 85%);
+        color: #fff;
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+        transition: opacity 0.42s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.42s;
+      }
+      #tg-preloader.hide {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .tg-loader-stage {
+        position: relative;
+        width: 120px;
+        height: 120px;
+        display: grid;
+        place-items: center;
+      }
+      .tg-loader-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 2.5px solid rgba(255, 138, 61, 0.18);
+        border-top-color: #FF8A3D;
+        border-right-color: #E65410;
+        will-change: transform;
+        animation: tg-spin 1.4s linear infinite;
+      }
+      .tg-loader-glow {
+        position: absolute;
+        inset: 12px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(255, 138, 61, 0.4), transparent 70%);
+        opacity: 0.85;
+      }
+      .tg-loader-genie {
+        position: relative;
+        width: 84px;
+        height: 84px;
+        object-fit: contain;
+        will-change: transform;
+        animation: tg-float 3s ease-in-out infinite;
+      }
+      .tg-loader-title {
+        font-family: Georgia, serif;
+        font-weight: 900;
+        font-size: 24px;
+        letter-spacing: -0.02em;
+      }
+      .tg-loader-title span {
+        color: #E65410;
+      }
+      .tg-loader-sub {
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.72);
+        letter-spacing: 0.01em;
+      }
+      @keyframes tg-spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+      @keyframes tg-float {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-6px); }
+      }
+    </style>
   </head>
   <body class="bg-[#FFF8F1] text-[#1F1512] antialiased">
+    <div id="tg-preloader" role="status" aria-label="Loading Twiggy Genie">
+      <div class="tg-loader-stage">
+        <div class="tg-loader-glow"></div>
+        <div class="tg-loader-ring"></div>
+        <img
+          class="tg-loader-genie"
+          src="/landing/assets/genie/biryani.webp"
+          alt="Twiggy Genie"
+        />
+      </div>
+      <div class="tg-loader-title">Twiggy <span>Genie</span></div>
+      <div class="tg-loader-sub">Summoning your kitchen…</div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -58,19 +58,11 @@ async function getOrCreateCart(db: Db, userId: string) {
   return retry[0];
 }
 
-export async function viewCart(db: Db, userId: string): Promise<CartView> {
-  const [profile] = await db
-    .select()
-    .from(profiles)
-    .where(eq(profiles.userId, userId))
-    .limit(1);
-
-  if (!profile) {
-    throw new AppError('NOT_FOUND', 'Profile not found.', 'Create a profile first.', 404);
-  }
-
-  const cart = await getOrCreateCart(db, userId);
-
+async function buildCartView(
+  db: Db,
+  profile: typeof profiles.$inferSelect,
+  cart: typeof carts.$inferSelect,
+): Promise<CartView> {
   const rows = await db
     .select({
       dishId: dishes.id,
@@ -161,6 +153,19 @@ export async function viewCart(db: Db, userId: string): Promise<CartView> {
   };
 }
 
+export async function viewCart(db: Db, userId: string): Promise<CartView> {
+  const [[profile], cart] = await Promise.all([
+    db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1),
+    getOrCreateCart(db, userId),
+  ]);
+
+  if (!profile) {
+    throw new AppError('NOT_FOUND', 'Profile not found.', 'Create a profile first.', 404);
+  }
+
+  return buildCartView(db, profile, cart);
+}
+
 export async function addToCart(
   db: Db,
   userId: string,
@@ -183,33 +188,31 @@ export async function addToCart(
     }
   }
 
-  const [profile] = await db
-    .select()
-    .from(profiles)
-    .where(eq(profiles.userId, userId))
-    .limit(1);
+  const [[profile], [dishRow], cart] = await Promise.all([
+    db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1),
+    db
+      .select({
+        id: dishes.id,
+        name: dishes.name,
+        restaurantId: dishes.restaurantId,
+        dietClass: dishes.dietClass,
+        jain: dishes.jain,
+        allergens: dishes.allergens,
+        allergensKnown: dishes.allergensKnown,
+        price: dishes.price,
+        restName: restaurants.name,
+        restIsOpen: restaurants.isOpen,
+      })
+      .from(dishes)
+      .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
+      .where(eq(dishes.id, input.dish_id))
+      .limit(1),
+    getOrCreateCart(db, userId),
+  ]);
 
   if (!profile) {
     throw new AppError('NOT_FOUND', 'Profile not found.', 'Complete onboarding first.', 404);
   }
-
-  const [dishRow] = await db
-    .select({
-      id: dishes.id,
-      name: dishes.name,
-      restaurantId: dishes.restaurantId,
-      dietClass: dishes.dietClass,
-      jain: dishes.jain,
-      allergens: dishes.allergens,
-      allergensKnown: dishes.allergensKnown,
-      price: dishes.price,
-      restName: restaurants.name,
-      restIsOpen: restaurants.isOpen,
-    })
-    .from(dishes)
-    .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
-    .where(eq(dishes.id, input.dish_id))
-    .limit(1);
 
   if (!dishRow) {
     throw new AppError(
@@ -220,10 +223,9 @@ export async function addToCart(
     );
   }
 
-  const cart = await getOrCreateCart(db, userId);
-
   // Removing an item (`mode === 'set' && quantity === 0`) skips add-item checks.
   if (mode === 'set' && quantity === 0) {
+    let nextCart = cart;
     await db.transaction(async (tx) => {
       await tx
         .delete(cartItems)
@@ -234,7 +236,7 @@ export async function addToCart(
         .from(cartItems)
         .where(eq(cartItems.cartId, cart.id));
 
-      await tx
+      const [updated] = await tx
         .update(carts)
         .set({
           restaurantId: remaining.length === 0 ? null : cart.restaurantId,
@@ -242,10 +244,12 @@ export async function addToCart(
           version: cart.version + 1,
           updatedAt: now,
         })
-        .where(eq(carts.id, cart.id));
+        .where(eq(carts.id, cart.id))
+        .returning();
+      if (updated) nextCart = updated;
     });
 
-    return viewCart(db, userId);
+    return buildCartView(db, profile, nextCart);
   }
 
   if (!dishRow.restIsOpen) {
@@ -326,6 +330,7 @@ export async function addToCart(
     ]),
   ];
 
+  let nextCart = cart;
   await db.transaction(async (tx) => {
     if (isDifferentRestaurant) {
       await tx.delete(cartItems).where(eq(cartItems.cartId, cart.id));
@@ -343,7 +348,7 @@ export async function addToCart(
         set: { quantity: newQty },
       });
 
-    await tx
+    const [updated] = await tx
       .update(carts)
       .set({
         restaurantId: dishRow.restaurantId,
@@ -353,8 +358,10 @@ export async function addToCart(
         version: cart.version + 1,
         updatedAt: now,
       })
-      .where(eq(carts.id, cart.id));
+      .where(eq(carts.id, cart.id))
+      .returning();
+    if (updated) nextCart = updated;
   });
 
-  return viewCart(db, userId);
+  return buildCartView(db, profile, nextCart);
 }

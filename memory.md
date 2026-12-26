@@ -20,7 +20,7 @@
 ### Monorepo Structure (`pnpm-workspace.yaml`)
 - `data/`: Official `twiggy_genie_v1` dataset (`restaurants.json`/`.csv`, `dishes.json`/`.csv`, `intents.json`, `README.md`).
 - `design/`: Reference UI board (`design/board.png`) and 16 screen mockups (`design/screens/01-home.png` .. `16-desktop-genie.png`).
-- `docs/`: Full specs (`PRD.md`, `PHASES.md`, `RULES.md`, `DESIGN.md`, `DATABASE.md`, `API.md`, `MCP.md`, `AGENT.md`, `GUARDRAILS.md`, `EVALS.md`, `TESTING.md`, `SECURITY.md`, `DEPLOYMENT.md`, `DECISIONS.md`, `WALKTHROUGH.md`, `SUBMISSION.md`).
+- `docs/`: Full specs (`PRD.md`, `PHASES.md`, `RULES.md`, `DESIGN.md`, `LANDING.md`, `ANIMATIONS.md`, `LANDING_INTEGRATION.md`, `AUTH.md`, `FRONT_BUILD_GUIDE.md`, `HOME_BUILD_GUIDE.md`, `APP_PAGES_BUILD_GUIDE.md`, `ORDER_DETAIL_BUILD_GUIDE.md`, `DATABASE.md`, `API.md`, `MCP.md`, `AGENT.md`, `GUARDRAILS.md`, `EVALS.md`, `TESTING.md`, `SECURITY.md`, `DEPLOYMENT.md`, `DECISIONS.md`, `WALKTHROUGH.md`, `SUBMISSION.md`).
 - `packages/shared` (`@twiggy/shared`):
   - `src/schemas.ts`: Zod v4 schemas (`CitySchema`, `DietSchema`, `DishVegTypeSchema`, `AllergenSchema`, `OrderStatusSchema`, `ALLERGEN_SYNONYMS`, `normalizeAllergen`, `SignupSchema`, `LoginSchema`, `ProfileUpdateSchema`, `EvalTokenSchema`, `CreateTokenSchema`, `SearchRestaurantsSchema`, `GetMenuSchema`, `AddToCartSchema`, `PlaceOrderSchema`, `OrderIdSchema`).
   - `src/errors.ts`: `ERROR_CODES` and `AppError` (`{ code, message, hint }`, `httpStatus`).
@@ -39,18 +39,18 @@
   - `src/confirm.ts`: `computeCartHash`, `previewOrder` (voids old unused confirmation, 128-bit ID, 5-min TTL), `placeOrder` (single transaction atomic `UPDATE confirmations SET used_at = now() ... RETURNING *`, re-checks `cart_hash`, `is_open`, `checkDish`, `max_budget`, and `HIGH_VALUE_LIMIT=2000` second confirm).
   - `src/orders.ts`: `buildOrderSchedule`, `deriveOrderStatus`, `etaRemainingMinutes`, `buildTimeline`, `getOrder`, `listOrders`, `cancelOrder` (`PLACED`/`ACCEPTED` only), `advanceActiveOrders`, `getUsualOrders` (G2 usual-order helper).
   - `src/chat.ts`: `getOrCreateChatSession`, `appendChatMessage`, `loadRecentChatMessages`, `updateChatSessionState`, `listUserChatSessions`, `getChatSessionMessages`.
-  - `src/groupCart.ts`: `createGroupCart`, `getGroupCartByCode`, `addGroupCartItem`, `checkoutGroupCartToHostCart` (monotonic strictest diet + union of group allergens).
+  - `src/groupCart.ts`: `createGroupCart`, `getGroupCartByCode` (includes `order.restaurant.lat/lng` and `order.delivery_coords` via `profiles` join), `addGroupCartItem`, `checkoutGroupCartToHostCart` (monotonic strictest diet + union of group allergens).
 - `apps/server` (`@twiggy/server`):
   - `src/env.ts`: Startup Zod env validation (normalizes Vitest-injected `BASE_URL=/` to `http://localhost:3000`).
   - `src/middleware/auth.ts`: `requireAuth` supporting Bearer tokens (`tw_...`) and `tw_session` HttpOnly cookie.
-  - `src/middleware/security.ts`: `securityHeaders` (including `Content-Security-Policy`), `originGuard` (CSRF `Origin` check on non-Bearer mutations), `errorHandler`.
+  - `src/middleware/security.ts`: `securityHeaders` (including `Content-Security-Policy` with `tile.openstreetmap.org` `img-src` & `Permissions-Policy: geolocation=(self)`), `originGuard` (CSRF `Origin` check on non-Bearer mutations), `errorHandler`.
   - `src/agent/consent.ts`: Code-enforced `isExplicitYes` (English + Hinglish) & `evaluatePlaceConsent` (blocks same-turn `preview_order` + `place_order`, compound edits, and requires second yes above ₹2,000).
-  - `src/agent/genie.ts`: `runGenieTurn` using Vercel AI SDK (`ai`, `@ai-sdk/google`, `@ai-sdk/groq` fallback, max 8 steps) connected as a real `@modelcontextprotocol/client` to `/mcp`.
+  - `src/agent/genie.ts`: `runGenieTurn` using Vercel AI SDK (`ai`, `@ai-sdk/google`, `@ai-sdk/groq` fallback, max 8 steps, 20s per-attempt timeout, empty-response fallback) connected as a real `@modelcontextprotocol/client` to `/mcp`.
   - `src/rest/routes.ts`: All Phase 1–3 REST endpoints, `/api/me/usuals`, `/api/chat` (SSE), `/api/chat/sessions`, and SSE order events.
   - `src/sim/simulator.ts`: `OrderSimulator` (2s interval ticker + `EventEmitter`).
   - `src/mcp/server.ts`: Streamable HTTP `/mcp` using `@modelcontextprotocol/server` (`2.6.0`) + `@modelcontextprotocol/node` (`2.1.3`), Bearer auth (`401`), `Origin` validation (`403`), rate limit, and all **8 exact tools**.
   - `src/app.ts` & `src/index.ts`: Express 5 app wiring (`32kb` JSON limit, `trust proxy`, static serving of `apps/web/dist` with SPA fallback).
-- `apps/web` (`@twiggy/web`): React 19 + Vite + Tailwind v4 SPA matching `design/web/` & `design/00-landing.png` (`LandingPage` default at `/`, `LoginPage`, `SignupPage`, `OnboardingPage`, `HomePage` with embedded `DiscoverySection` + IST meal context, `GeniePage` with persistent dark chat + clickable group links + `LiveOrderBubble` SSE stepper + G2 usuals pill + multi-order sequential flow + Web Speech API + 360px live `CartPanel` with 1-click `Group order`, `SearchPage`, `RestaurantPage`, `CartPage`, `ConfirmPage`, public no-login `GroupOrderPage` at `/group/:code` with live SSE tracking, `OrdersPage`, `OrderDetailPage` with live SSE + SVG route map + group link card, `ProfilePage` with manual `AllergenSelector`, `ConnectPage`, `RevealOnScroll`, `VegMark`, `foodImage`, `mealTime`).
+- `apps/web` (`@twiggy/web`): React 19 + Vite + Tailwind v4 SPA matching `design/web/` & `docs/LANDING.md` (`index.html` with Genie SVG favicon & smooth `#tg-preloader`, `Layout` with fixed metallic-blur header & live wallet balance pill, redesigned animated `LandingPage` + `landing.css`, `LoginPage`/`SignupPage`/`OnboardingPage` + `auth.css`, `HomePage` + `home.css` with embedded `DiscoverySection` & IST meal context, `GeniePage`/`OrdersPage`/`ProfilePage`/`ConnectPage` + `appPages.css`, `GeniePage` with sticky dark chat, Markdown formatting, internal scroll containment, clickable group links, `LiveOrderBubble` SSE stepper, G2 usuals pill, Web Speech API & sticky 360px live `CartPanel`, `SearchPage`, `RestaurantPage`, `CartPage`, `ConfirmPage`, public `GroupOrderPage` at `/group/:code` with `<OrderTrackingMap>` & live SSE tracking, `OrderDetailPage` with `<OrderTrackingMap>` [Leaflet + OpenStreetMap + OSRM road route + live GPS], left-column Group Order banner & Order details card, `ProfilePage` with manual `AllergenSelector` & fixed-height scrollable Twiggy Wallet, `ConnectPage` with instant optimistic token revoke & 10 tools, `RevealOnScroll`, `VegMark`, `foodImage`, `mealTime`).
 
 ---
 
@@ -92,7 +92,7 @@ Verified directly from `data/restaurants.json`, `data/dishes.json`, `data/intent
 - `GET /api/chat/sessions`, `GET /api/chat/sessions/:id`, `POST /api/chat` (SSE stream: `session`, `text_delta`, `tool_start`, `tool_end`, `cart`, `preview`, `order`, `error`, `done`; `20/min/user`, max `2,000` chars)
 
 ### MCP Endpoint (`POST|GET|DELETE /mcp`)
-Bearer token required (`401` before MCP handling). **9 tools**:
+Bearer token required (`401` before MCP handling). **10 tools**:
 1. `search_restaurants` (`readOnlyHint: true`)
 2. `get_menu` (`readOnlyHint: true`)
 3. `add_to_cart`
@@ -102,6 +102,7 @@ Bearer token required (`401` before MCP handling). **9 tools**:
 7. `track_order` (`readOnlyHint: true`)
 8. `cancel_order` (`destructiveHint: true`)
 9. `create_group_order`
+10. `wallet` (`balance`, `history`, `topup`)
 
 ---
 
@@ -164,6 +165,24 @@ Bearer token required (`401` before MCP handling). **9 tools**:
   - `apps/server/src/phase2.integration.test.ts` (`3/3`)
   - `apps/server/src/phase3.integration.test.ts` (`1/1`)
   - `apps/server/src/phase4.redteam.test.ts` (`4/4` — all 12 `GUARDRAILS.md` traps)
+
+- **Phase 6 (Local Unpushed — Geo & Wallet):**
+  - `6.1` **Geo & City-Address Cross-Verification**: `packages/core/src/geo.ts` + `geo.test.ts` (`6/6`), `POST /api/location/reverse`, `Permissions-Policy: geolocation=(self)`, GPS `Use current location` on `ProfilePage` & `OnboardingPage`.
+  - `6.2` **Optional Wallet & Payment System**: `wallets` + `wallet_transactions` ledger (`0003_burly_blink.sql`), `payment_method` (`cod` | `wallet` | `direct_upi`) + `payment_status` (`PENDING` | `PAID` | `REFUNDED`) on `orders`, `packages/core/src/wallet.ts` + `wallet.test.ts` (`2/2`), atomic debit in `placeOrder` & auto-refund in `cancelOrder`, `GET /api/wallet` + `POST /api/wallet/topup`, MCP `wallet` tool (`balance` | `history` | `topup`) + `phase6.wallet.test.ts` (`1/1`), Genie chat awareness, and Web UI payment/wallet controls.
+  - `6.3` **UI, Navbar, Map & Genie Polish (Local Unpushed)**:
+    - `RevealOnScroll` viewport/fallback fix, `/signup` animation visibility fix, `GeniePage` safe Markdown rendering + internal scroll containment (`min-h-0`, `100dvh-160px`), and `ConnectPage` dynamic tool count (`10 tools`).
+    - `Layout.tsx` + `auth.tsx`: navbar live Wallet balance pill (`₹...`) and scroll-aware auto-hide/reveal header (`overflow-x-clip`).
+    - `OrderTrackingMap.tsx` + `OrderPages.tsx` + `orders.ts` + `security.ts`: Leaflet + OpenStreetMap live tracking map (restaurant, delivery, rider, and optional browser live GPS pins), `delivery_coords` in `GET /api/orders/:id`, top Group Order banner, and Order details summary card.
+    - `genie.ts`: 20s per-attempt stream timeout and guaranteed fallback reply on empty model turns.
+  - `6.4` **Animated Landing Page Redesign (Local Unpushed):**
+    - Integrated `docs/LANDING.md`, `docs/ANIMATIONS.md`, and `docs/LANDING_INTEGRATION.md` into `apps/web/src/pages/LandingPage.tsx`, scoped `apps/web/src/pages/landing.css`, and `apps/web/public/landing/assets/` (`.webp` Genie poses, dish photos, `.woff2` Merriweather/Inter fonts).
+    - Fixed `overflow-x: clip` on `.landing-page` for `position: sticky` on `#screen`, sequential 5-stage tracking dot delays (`0.4s`–`3.2s` from `Placed` to `Delivered`), and unconditional landing animations (`LandingPage.tsx` / `landing.css` / `index.css`).
+  - `6.5` **Auth, Home, App Pages, Order Detail & Group Map Redesign (Local Unpushed):**
+    - Applied `docs/AUTH.md` (`auth.css`), `docs/HOME_BUILD_GUIDE.md` (`home.css`), `docs/APP_PAGES_BUILD_GUIDE.md` (`appPages.css`), and `docs/ORDER_DETAIL_BUILD_GUIDE.md`: redesigned `/login`, `/signup`, `/`, `/orders`, `/orders/:id`, `/profile`, `/connect`, `/genie`, and `/group/:code`.
+    - Fixed metallic-blur top navbar (`Layout.tsx`), fixed-height scrollable Wallet box (`ProfilePage`), sticky Genie chat + Live Cart panel (`GeniePage`), and instant optimistic MCP token revoke (`ConnectPage`).
+    - Added Genie SVG favicon and smooth `#tg-preloader` in `index.html` + `App.tsx`.
+    - Updated `OrderDetailPage` layout (Group Order banner moved to left column under timeline, tightened map spacing, cleaned action buttons, removed `(no login needed)` label) and wired `<OrderTrackingMap>` into `GroupOrderPage.tsx` with `order.restaurant.lat/lng` + `order.delivery_coords` added to `packages/core/src/groupCart.ts` (`getGroupCartByCode`) so `/group/:code` renders the same OSRM road route and distance as `/orders/:id`.
+  - **Latest Verification:** `pnpm --filter @twiggy/core typecheck && pnpm --filter @twiggy/core build && pnpm --filter @twiggy/server typecheck && pnpm --filter @twiggy/server build` and `pnpm --filter @twiggy/web typecheck && pnpm --filter @twiggy/web build` passed (`exit code 0`); `GET /api/group-carts/a6e8272492` verified returning `restaurant.lat/lng` and `delivery_coords`; earlier full suite `pnpm test` passed 13 test files (67 tests) against Neon Postgres before the UI/group-map edits.
 
 ---
 

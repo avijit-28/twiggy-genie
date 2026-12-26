@@ -191,6 +191,8 @@ export const orders = pgTable(
     schedule: jsonb('schedule').$type<OrderSchedule>().notNull(),
     addressSnapshot: text('address_snapshot').notNull(),
     groupCode: text('group_code'),
+    paymentMethod: text('payment_method').notNull().default('cod'),
+    paymentStatus: text('payment_status').notNull().default('PENDING'),
     placedAt: timestamp('placed_at', { withTimezone: true }).defaultNow().notNull(),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   },
@@ -295,5 +297,37 @@ export const groupCartItems = pgTable(
   (table) => [
     index('group_cart_items_cart_idx').on(table.groupCartId),
     check('group_cart_items_quantity_check', sql`${table.quantity} >= 1 AND ${table.quantity} <= 20`),
+  ],
+);
+
+export const wallets = pgTable(
+  'wallets',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    balance: integer('balance').notNull().default(0),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [check('wallets_balance_non_negative', sql`${table.balance} >= 0`)],
+);
+
+export const walletTransactions = pgTable(
+  'wallet_transactions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    amount: integer('amount').notNull(),
+    balanceAfter: integer('balance_after').notNull(),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    note: text('note').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('wallet_tx_user_created_idx').on(table.userId, table.createdAt),
+    check('wallet_tx_amount_positive', sql`${table.amount} > 0`),
   ],
 );

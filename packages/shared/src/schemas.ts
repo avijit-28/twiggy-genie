@@ -165,9 +165,27 @@ export const AddToCartSchema = z.object({
   max_budget: z.number().int().min(1).max(50000).optional(),
 });
 
+export const PaymentMethodSchema = z.enum(['cod', 'wallet', 'direct_upi']);
+export type PaymentMethod = z.infer<typeof PaymentMethodSchema>;
+
+export const PaymentStatusSchema = z.enum(['PENDING', 'PAID', 'REFUNDED']);
+export type PaymentStatus = z.infer<typeof PaymentStatusSchema>;
+
 export const PlaceOrderSchema = z.object({
   confirmation_id: z.string().trim().min(1).max(128),
   confirm_high_value: z.boolean().optional(),
+  payment_method: PaymentMethodSchema.optional(),
+});
+
+export const WalletTopupSchema = z.object({
+  amount: z.number().int().min(1).max(20000),
+  note: z.string().trim().min(1).max(200).optional(),
+});
+
+export const WalletToolSchema = z.object({
+  action: z.enum(['balance', 'history', 'topup']),
+  amount: z.number().int().min(1).max(20000).optional(),
+  note: z.string().trim().min(1).max(200).optional(),
 });
 
 export const OrderIdSchema = z.object({
@@ -183,5 +201,10 @@ export const ChatRequestSchema = z.object({
 export const GroupCartItemSchema = z.object({
   dish_id: z.string().trim().min(1).max(32),
   quantity: z.number().int().min(1).max(20).default(1),
+});
+
+export const ReverseGeocodeSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
 });
 

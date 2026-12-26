@@ -13,8 +13,10 @@ Field names from the dataset are **assumed** until `data/README` is read. `seed/
 | `carts` | id, user_id unique fk, restaurant_id null, exclude_allergens text[], max_budget int null, version int, updated_at |
 | `cart_items` | cart_id fk, dish_id fk, quantity int check 1..20, pk(cart_id, dish_id) |
 | `confirmations` | id (random, 128-bit), user_id fk, cart_hash, items jsonb, total int, high_value bool, expires_at, used_at null, order_id null |
-| `orders` | id, user_id fk, restaurant_id fk, total int, status, eta_min, schedule jsonb, address_snapshot, placed_at, cancelled_at |
+| `orders` | id, user_id fk, restaurant_id fk, total int, status, payment_method (`cod`\|`wallet`\|`direct_upi`), payment_status (`PENDING`\|`PAID`\|`REFUNDED`), eta_min, schedule jsonb, address_snapshot, placed_at, cancelled_at |
 | `order_items` | order_id fk, dish_id, name, price, quantity (snapshots) |
+| `wallets` | user_id pk fk, balance int check >= 0, updated_at |
+| `wallet_transactions` | id uuid pk, user_id fk, type (`CREDIT`\|`DEBIT`\|`REFUND`), amount int check > 0, balance_after int, order_id nullable fk, note, idempotency_key unique, created_at |
 | `chat_sessions` | id, user_id fk, state jsonb (pending confirmation, asked question) |
 | `messages` | id, session_id fk, role, content jsonb, created_at |
 | `rate_events` | key, at |

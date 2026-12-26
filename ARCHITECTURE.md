@@ -66,9 +66,9 @@ On placement the server stores the planned time of each step. Current status is 
 ```
 apps/
   server/src/  index.ts  app.ts  env.ts  middleware/{auth,security}.ts  rest/  mcp/  agent/{genie,consent}.ts  sim/
-  web/src/     pages/  components/  lib/
+  web/src/     pages/{*,landing.css,auth.css,home.css,appPages.css}  components/{Layout,OrderTrackingMap,CartPanel,RevealOnScroll,...}.tsx  lib/
 packages/
-  core/src/    auth.ts  chat.ts  search.ts  eta.ts  cart.ts  confirm.ts  orders.ts  rateLimit.ts  guardrails/
+  core/src/    auth.ts  chat.ts  geo.ts  wallet.ts  search.ts  eta.ts  cart.ts  confirm.ts  orders.ts  groupCart.ts  rateLimit.ts  guardrails/
   db/src/      schema.ts  client.ts  migrate.ts  migrations/  seed/{load,mapping}.ts
   shared/src/  schemas.ts  errors.ts   # Zod schemas and error codes used by MCP, REST and web
 evals/         run.ts  cases.ts  check.ts  results/
@@ -79,7 +79,7 @@ data/          dataset from the brief
 Full schema details live in [docs/DATABASE.md](docs/DATABASE.md) and `packages/db/src/schema.ts`. The Postgres database contains 16 tables:
 - **Identity & Auth:** `users`, `profiles` (diet enum, `allergens[]`, budget, city, address, lat/lng), `sessions` (cookie auth), `api_tokens` (hashed bearer tokens for `/mcp`).
 - **Catalog:** `restaurants` (with `is_open`, `opens_at`/`closes_at`, `injection_flag`, and `description` kept server-side only), `dishes` (`diet_class`, `jain`, `spice_level`, `allergens[]`, `allergens_known`, `price`, `prep_min`).
-- **Ordering & Cart:** `carts` (one per user, single-restaurant constraint, optional `group_code`), `cart_items` (quantity 1–20), `confirmations` (128-bit ID, `cart_hash` SHA-256, `items` snapshot, `total`, `high_value`, `expires_at`, `used_at`), `orders` (`status`, `eta_min`, `schedule` timestamps, `address_snapshot`, optional `group_code`), `order_items`, `group_carts` (shareable `code`, `order_id`, strictest diet & unioned allergens), `group_cart_items`.
+- **Ordering & Cart:** `carts` (one per user, single-restaurant constraint, optional `group_code`), `cart_items` (quantity 1–20), `confirmations` (128-bit ID, `cart_hash` SHA-256, `items` snapshot, `total`, `high_value`, `expires_at`, `used_at`), `orders` (`status`, `payment_method`, `payment_status`, `eta_min`, `schedule` timestamps, `address_snapshot`, optional `group_code`), `order_items`, `wallets` (`balance >= 0`), `wallet_transactions` (append-only `CREDIT`/`DEBIT`/`REFUND` ledger), `group_carts` (shareable `code`, `order_id`, strictest diet & unioned allergens), `group_cart_items`.
 - **Agent & Safety:** `chat_sessions` (stores `pendingConfirmationId` and turn state for the consent gate), `messages`, `rate_events`.
 
 ## Key Architectural Trade-offs

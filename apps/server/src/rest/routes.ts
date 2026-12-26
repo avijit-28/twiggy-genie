@@ -15,6 +15,7 @@ import {
   getOrder,
   getProfile,
   getUsualOrders,
+  getWallet,
   listApiTokens,
   listOrders,
   listUserChatSessions,
@@ -22,15 +23,18 @@ import {
   logoutSession,
   placeOrder,
   previewOrder,
+  reverseGeocodeLocation,
   revokeApiToken,
   searchRestaurants,
   signupUser,
+  topupWallet,
   updateProfile,
   viewCart,
 } from '@twiggy/core';
 import { pingDb, type Db } from '@twiggy/db';
 import {
   AddToCartSchema,
+  AppError,
   ChatRequestSchema,
   CreateTokenSchema,
   EvalTokenSchema,
@@ -38,8 +42,10 @@ import {
   LoginSchema,
   PlaceOrderSchema,
   ProfileUpdateSchema,
+  ReverseGeocodeSchema,
   SearchRestaurantsSchema,
   SignupSchema,
+  WalletTopupSchema,
 } from '@twiggy/shared';
 import type { AppEnv } from '../env.js';
 import { extractBearerToken, optionalAuth, requireAuth, SESSION_COOKIE_NAME } from '../middleware/auth.js';
@@ -144,6 +150,78 @@ export function createRestRouter(db: Db, env: AppEnv, simulator: OrderSimulator)
     }
   });
 
+  router.post('/api/location/reverse', auth, async (req, res, next) => {
+    try {
+      await checkRateLimit(db, `geo:${req.authUser!.id}`, 20, 60);
+      const { lat, lng } = ReverseGeocodeSchema.parse(req.body);
+      const result = await reverseGeocodeLocation(lat, lng);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/api/location/route', auth, async (req, res, next) => {
+    try {
+      const QuerySchema = z.object({
+        fromLat: z.coerce.number().finite().min(-90).max(90),
+        fromLng: z.coerce.number().finite().min(-180).max(180),
+        toLat: z.coerce.number().finite().min(-90).max(90),
+        toLng: z.coerce.number().finite().min(-180).max(180),
+      });
+      const { fromLat, fromLng, toLat, toLng } = QuerySchema.parse(req.query);
+
+      try {
+        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson`;
+        const resp = await fetch(osrmUrl, {
+          headers: { 'User-Agent': 'TwiggyGenie/1.0' },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (resp.ok) {
+          const data = (await resp.json()) as {
+            code?: string;
+            routes?: Array<{
+              distance?: number;
+              duration?: number;
+              geometry?: { coordinates?: Array<[number, number]> };
+            }>;
+          };
+          const best = data.routes?.[0];
+          const coords = best?.geometry?.coordinates;
+          if (coords && coords.length >= 2) {
+            res.json({
+              points: coords.map(([lng, lat]) => ({ lat, lng })),
+              distance_km:
+                typeof best.distance === 'number'
+                  ? Number((best.distance / 1000).toFixed(2))
+                  : null,
+              duration_min:
+                typeof best.duration === 'number'
+                  ? Math.max(1, Math.round(best.duration / 60))
+                  : null,
+              source: 'osrm',
+            });
+            return;
+          }
+        }
+      } catch {
+        // Fall through to direct fallback
+      }
+
+      res.json({
+        points: [
+          { lat: fromLat, lng: fromLng },
+          { lat: toLat, lng: toLng },
+        ],
+        distance_km: null,
+        duration_min: null,
+        source: 'fallback',
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/api/me/tokens', auth, async (req, res, next) => {
     try {
       const tokens = await listApiTokens(db, req.authUser!.id);
@@ -173,9 +251,39 @@ export function createRestRouter(db: Db, env: AppEnv, simulator: OrderSimulator)
     }
   });
 
+  router.get('/api/wallet', auth, async (req, res, next) => {
+    try {
+      const limit =
+        typeof req.query.limit === 'string' && !Number.isNaN(Number(req.query.limit))
+          ? Number(req.query.limit)
+          : 20;
+      const wallet = await getWallet(db, req.authUser!.id, limit);
+      res.json(wallet);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/api/wallet/topup', auth, async (req, res, next) => {
+    try {
+      const input = WalletTopupSchema.parse(req.body);
+      const result = await topupWallet(db, req.authUser!.id, input.amount, input.note);
+      res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/api/restaurants', auth, async (req, res, next) => {
     try {
       const rawQuery = req.query;
+      const excludeAllergens =
+        typeof rawQuery.exclude_allergens === 'string' && rawQuery.exclude_allergens.trim()
+          ? rawQuery.exclude_allergens
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : undefined;
       const filters = SearchRestaurantsSchema.parse({
         query: typeof rawQuery.q === 'string' ? rawQuery.q : undefined,
         cuisine: typeof rawQuery.cuisine === 'string' ? rawQuery.cuisine : undefined,
@@ -186,6 +294,11 @@ export function createRestRouter(db: Db, env: AppEnv, simulator: OrderSimulator)
           typeof rawQuery.min_rating === 'string' ? Number(rawQuery.min_rating) : undefined,
         max_eta_min:
           typeof rawQuery.max_eta === 'string' ? Number(rawQuery.max_eta) : undefined,
+        spice_min:
+          typeof rawQuery.spice_min === 'string' ? Number(rawQuery.spice_min) : undefined,
+        spice_max:
+          typeof rawQuery.spice_max === 'string' ? Number(rawQuery.spice_max) : undefined,
+        exclude_allergens: excludeAllergens,
         open_now: rawQuery.open_now === 'true' ? true : undefined,
         limit: typeof rawQuery.limit === 'string' ? Number(rawQuery.limit) : undefined,
       });
@@ -475,6 +588,110 @@ export function createRestRouter(db: Db, env: AppEnv, simulator: OrderSimulator)
         res.end();
         return;
       }
+      next(err);
+    }
+  });
+
+  router.post('/api/chat/tts', auth, async (req, res, next) => {
+    try {
+      await checkRateLimit(db, `tts:${req.authUser!.id}`, 30, 60);
+      const { text } = z
+        .object({ text: z.string().trim().min(1).max(1200) })
+        .parse(req.body);
+
+      if (!env.GOOGLE_GENERATIVE_AI_API_KEY) {
+        throw new AppError(
+          'VALIDATION_ERROR',
+          'TTS service is not configured',
+          'Set GOOGLE_GENERATIVE_AI_API_KEY in .env.',
+          503,
+        );
+      }
+
+      const spokenText = text
+        .replace(/https?:\/\/\S+/g, '')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/^\s*[-*]\s+/gm, '')
+        .replace(/₹\s*(\d+)/g, '$1 rupees')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (!spokenText) {
+        throw new AppError(
+          'VALIDATION_ERROR',
+          'No speakable text provided',
+          'Send non-empty text to synthesize.',
+          400,
+        );
+      }
+
+      const ttsRes = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/interactions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': env.GOOGLE_GENERATIVE_AI_API_KEY,
+          },
+          body: JSON.stringify({
+            model: 'gemini-3.8-flash-tts',
+            input: [
+              {
+                type: 'user_input',
+                content: [
+                  {
+                    type: 'text',
+                    text: spokenText,
+                    annotations: [
+                      {
+                        type: 'speech_metadata',
+                        style: 'warm, natural, friendly conversational',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+            response_format: { type: 'audio' },
+            generation_config: {
+              speech_config: [{ voice: 'bn-in-podcaster-1' }],
+            },
+          }),
+          signal: AbortSignal.timeout(20000),
+        },
+      );
+
+      if (!ttsRes.ok) {
+        throw new AppError(
+          'VALIDATION_ERROR',
+          'TTS synthesis failed',
+          `Upstream status ${ttsRes.status}`,
+          502,
+        );
+      }
+
+      const data = (await ttsRes.json()) as {
+        outputs?: Array<{ type?: string; data?: string; mime_type?: string }>;
+        steps?: Array<{ content?: Array<{ type?: string; data?: string; mime_type?: string }> }>;
+      };
+      const audioPart =
+        data.outputs?.find((p) => p.type === 'audio' && p.data) ??
+        data.steps?.flatMap((s) => s.content ?? []).find((p) => p.type === 'audio' && p.data);
+
+      if (!audioPart?.data) {
+        throw new AppError(
+          'VALIDATION_ERROR',
+          'TTS returned no audio data',
+          'Retry synthesis or use browser fallback.',
+          502,
+        );
+      }
+
+      res.setHeader('Content-Type', audioPart.mime_type || 'audio/wav');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(Buffer.from(audioPart.data, 'base64'));
+    } catch (err) {
       next(err);
     }
   });

@@ -10,9 +10,11 @@ import {
   getMenu,
   getOrder,
   getUserByApiToken,
+  getWallet,
   placeOrder,
   previewOrder,
   searchRestaurants,
+  topupWallet,
   viewCart,
 } from '@twiggy/core';
 import type { Db } from '@twiggy/db';
@@ -23,6 +25,7 @@ import {
   OrderIdSchema,
   PlaceOrderSchema,
   SearchRestaurantsSchema,
+  WalletToolSchema,
 } from '@twiggy/shared';
 import type { AppEnv } from '../env.js';
 import { extractBearerToken } from '../middleware/auth.js';
@@ -310,6 +313,8 @@ export function createUserMcpServer(
         status: z.literal('PLACED'),
         total: z.number(),
         eta_min: z.number(),
+        payment_method: z.enum(['cod', 'wallet', 'direct_upi']),
+        payment_status: z.enum(['PENDING', 'PAID', 'REFUNDED']),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true },
     },
@@ -324,8 +329,13 @@ export function createUserMcpServer(
           status: placed.status,
           total: placed.total,
           eta_min: placed.eta_min,
+          payment_method: placed.payment_method,
+          payment_status: placed.payment_status,
         };
-        return toolOk(`Order ${placed.order_id} PLACED (₹${placed.total}, ETA ${placed.eta_min} min).`, output);
+        return toolOk(
+          `Order ${placed.order_id} PLACED (₹${placed.total}, ${placed.payment_method}, ${placed.payment_status}, ETA ${placed.eta_min} min).`,
+          output,
+        );
       } catch (err) {
         return formatToolError(err);
       }
@@ -392,6 +402,58 @@ export function createUserMcpServer(
           status: cancelled.status,
         };
         return toolOk(`Order ${cancelled.order_id} cancelled.`, output);
+      } catch (err) {
+        return formatToolError(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    'wallet',
+    {
+      title: 'Twiggy Wallet',
+      description:
+        'Check Twiggy Wallet balance, view transaction history, or add funds (topup). Never use for debiting; place_order handles wallet deduction.',
+      inputSchema: WalletToolSchema,
+      outputSchema: z.object({
+        balance: z.number(),
+        transactions: z.array(
+          z.object({
+            id: z.string(),
+            type: z.enum(['CREDIT', 'DEBIT', 'REFUND']),
+            amount: z.number(),
+            balance_after: z.number(),
+            order_id: z.string().nullable(),
+            note: z.string(),
+            created_at: z.string(),
+          }),
+        ),
+      }),
+      annotations: { readOnlyHint: false },
+    },
+    async (args) => {
+      try {
+        if (args.action === 'topup') {
+          if (args.amount === undefined) {
+            throw new AppError(
+              'VALIDATION_ERROR',
+              'Amount is required for wallet top-up.',
+              'Pass an integer amount between 1 and 20000.',
+              400,
+            );
+          }
+          const topped = await topupWallet(db, userId, args.amount, args.note);
+          const walletView = await getWallet(db, userId, 10);
+          return toolOk(
+            `Added ₹${args.amount} to wallet. New balance: ₹${topped.balance}.`,
+            { balance: walletView.balance, transactions: walletView.transactions },
+          );
+        }
+        const walletView = await getWallet(db, userId, args.action === 'history' ? 20 : 5);
+        return toolOk(
+          `Wallet balance: ₹${walletView.balance} (${walletView.transactions.length} recent transactions).`,
+          { balance: walletView.balance, transactions: walletView.transactions },
+        );
       } catch (err) {
         return formatToolError(err);
       }

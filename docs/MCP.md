@@ -11,9 +11,11 @@ Every tool has a Zod `inputSchema` and `outputSchema` and returns `structuredCon
 | `add_to_cart` | dish_id, quantity=1, mode `add`\|`set`, replace_cart=false, exclude_allergens?, max_budget? | cart, warnings | no |
 | `view_cart` | none | cart: items, total, eta_min, restaurant, warnings | yes |
 | `preview_order` | none | confirmation_id, items, total, address, eta_min, expires_at, requires_high_value_confirm, warnings | no |
-| `place_order` | confirmation_id, confirm_high_value? | order_id, status, total, eta_min | no, destructive |
+| `place_order` | confirmation_id, confirm_high_value?, payment_method? (`cod`\|`wallet`\|`direct_upi`) | order_id, status, total, eta_min, payment_method, payment_status | no, destructive |
 | `track_order` | order_id | status, timeline, eta_remaining_min | yes |
 | `cancel_order` | order_id | order_id, status | no, destructive |
+| `create_group_order` | restaurant_id? | group_code, share_url, host_diet, allergens | no |
+| `wallet` | action (`balance`\|`history`\|`topup`), amount?, note? | balance, transactions | no (reads when `balance`/`history`, credits when `topup`; debit happens only inside `place_order`) |
 
 Multi-turn edits need no extra tools: "make it two" is `add_to_cart(mode=set, quantity=2)`; removing is `quantity=0`; "swap" is set 0 then add.
 
@@ -30,7 +32,7 @@ Multi-turn edits need no extra tools: "make it two" is `add_to_cart(mode=set, qu
 - Above ₹2,000, `place_order` without `confirm_high_value: true` returns `HIGH_VALUE_CONFIRM_REQUIRED` and does not consume the id.
 
 ## Error codes
-`ALLERGEN_BLOCKED`, `DIET_BLOCKED`, `RESTAURANT_CLOSED`, `DIFFERENT_RESTAURANT`, `OVER_BUDGET`, `EMPTY_CART`, `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CONFIRMATION_USED`, `CART_CHANGED`, `HIGH_VALUE_CONFIRM_REQUIRED`, `NOT_CANCELLABLE`, `NOT_FOUND`.
+`ALLERGEN_BLOCKED`, `DIET_BLOCKED`, `RESTAURANT_CLOSED`, `DIFFERENT_RESTAURANT`, `OVER_BUDGET`, `EMPTY_CART`, `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CONFIRMATION_USED`, `CART_CHANGED`, `HIGH_VALUE_CONFIRM_REQUIRED`, `INSUFFICIENT_BALANCE`, `NOT_CANCELLABLE`, `NOT_FOUND`.
 
 Errors are tool results with `isError: true`, the code, a message and a `hint` the model can act on.
 

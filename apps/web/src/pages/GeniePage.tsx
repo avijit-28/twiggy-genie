@@ -4,11 +4,7 @@ import {
   ArrowUp,
   Mic,
   MicOff,
-  RotateCcw,
   ShieldCheck,
-  Users,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { CartPanel } from '../components/CartPanel';
 import { Layout } from '../components/Layout';
@@ -16,6 +12,7 @@ import { apiFetch, formatOrderStatus } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useGenieChat } from '../lib/genieChat';
 import { getIstMealContext } from '../lib/mealTime';
+import './appPages.css';
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -30,11 +27,29 @@ interface SpeechRecognitionLike {
 
 const ORDER_STEPS = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const;
 
-function renderChatText(text: string): React.ReactNode {
-  const regex = /(https?:\/\/[^\s)]+|\/group\/[a-zA-Z0-9]+)/g;
-  const parts = text.split(regex);
+function renderInlineMarkdown(text: string): React.ReactNode {
+  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|https?:\/\/[^\s)]+|\/group\/[a-zA-Z0-9]+)/g;
+  const parts = text.split(tokenRegex);
   if (parts.length === 1) return text;
   return parts.map((part, idx) => {
+    if (!part) return null;
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-[#1B1411] px-1.5 py-0.5 font-mono text-[0.9em] text-[#FFAD7A]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
     if (/^https?:\/\/[^\s)]+$/.test(part)) {
       return (
         <a
@@ -59,6 +74,29 @@ function renderChatText(text: string): React.ReactNode {
     }
     return part;
   });
+}
+
+function renderChatText(text: string): React.ReactNode {
+  const lines = text.split(/\r?\n/);
+  return (
+    <div className="space-y-1.5">
+      {lines.map((line, lineIdx) => {
+        const bulletMatch = line.match(/^\s*[-*]\s+(.*)$/);
+        if (bulletMatch) {
+          return (
+            <div key={lineIdx} className="flex items-start gap-2 pl-1">
+              <span className="text-[#F4600C] font-bold leading-relaxed">•</span>
+              <span className="flex-1">{renderInlineMarkdown(bulletMatch[1] ?? '')}</span>
+            </div>
+          );
+        }
+        if (line.trim() === '') {
+          return <div key={lineIdx} className="h-1" />;
+        }
+        return <div key={lineIdx}>{renderInlineMarkdown(line)}</div>;
+      })}
+    </div>
+  );
 }
 
 function LiveOrderBubble({
@@ -156,12 +194,71 @@ export function GeniePage() {
   const [listening, setListening] = useState(false);
   const [autoSendVoice, setAutoSendVoice] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const initialQuerySent = useRef(false);
 
+  function stopSpeaking() {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  async function speakReply(replyText: string) {
+    stopSpeaking();
+    try {
+      const res = await fetch('/api/chat/tts', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: replyText.slice(0, 1200) }),
+      });
+      if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      audioUrlRef.current = url;
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => {
+        if (audioUrlRef.current === url) {
+          URL.revokeObjectURL(url);
+          audioUrlRef.current = null;
+        }
+      };
+      await audio.play();
+    } catch {
+      if ('speechSynthesis' in window) {
+        const utter = new SpeechSynthesisUtterance(replyText);
+        utter.lang = 'en-IN';
+        const voices = window.speechSynthesis.getVoices();
+        const preferred =
+          voices.find((v) => /Prabhat|Madhur|Rishi|Male/i.test(v.name) && /en-IN|hi-IN|en-GB/i.test(v.lang)) ??
+          voices.find((v) => /en-IN/i.test(v.lang));
+        if (preferred) utter.voice = preferred;
+        window.speechSynthesis.speak(utter);
+      }
+    }
+  }
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    return () => stopSpeaking();
+  }, []);
+
+  useEffect(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
   }, [turns, streaming]);
 
   useEffect(() => {
@@ -188,11 +285,8 @@ export function GeniePage() {
     if (!text.trim() || streaming) return;
     setInput('');
     await sendGenieMessage(text, consentAction, (finalReplyText) => {
-      if (speakReplies && finalReplyText && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(finalReplyText);
-        utter.lang = 'en-IN';
-        window.speechSynthesis.speak(utter);
+      if (speakReplies && finalReplyText) {
+        void speakReply(finalReplyText);
       }
     });
   }
@@ -202,12 +296,28 @@ export function GeniePage() {
     const voice = searchParams.get('voice');
     if (q && !initialQuerySent.current) {
       initialQuerySent.current = true;
+      try {
+        sessionStorage.removeItem('wish');
+      } catch {
+        // ignore
+      }
       setSearchParams({}, { replace: true });
       void sendMessage(q);
     } else if (voice === '1' && !initialQuerySent.current) {
       initialQuerySent.current = true;
       setSearchParams({}, { replace: true });
       toggleMic();
+    } else if (!initialQuerySent.current) {
+      try {
+        const savedWish = sessionStorage.getItem('wish');
+        if (savedWish && savedWish.trim()) {
+          initialQuerySent.current = true;
+          sessionStorage.removeItem('wish');
+          void sendMessage(savedWish.trim());
+        }
+      } catch {
+        // ignore
+      }
     }
   }, [searchParams, setSearchParams]);
 
@@ -249,49 +359,295 @@ export function GeniePage() {
     rec.start();
   }
 
+  const cartCount = cart?.items.reduce((s, i) => s + i.quantity, 0) ?? 0;
+
   return (
     <Layout>
-      <div className="max-w-[1280px] mx-auto px-2.5 sm:px-4 lg:px-8 py-2 sm:py-6 grid lg:grid-cols-[1fr_340px] gap-2.5 lg:gap-6 items-start">
-        {/* Compact Mobile Cart Bar */}
-        {cart && cart.items.length > 0 && (
-          <div className="lg:hidden rounded-2xl bg-white border border-[#F0E3D8] px-4 py-2.5 flex items-center justify-between gap-3 shadow-sm">
-            <div className="min-w-0 text-xs">
-              <div className="font-semibold text-[#1F1512] truncate">
-                {cart.items.reduce((s, i) => s + i.quantity, 0)} item(s) ·{' '}
-                <span className="text-[#F4600C]">₹{cart.total}</span>
-              </div>
-              <div className="text-[11px] text-[#75665F] truncate">{cart.restaurant?.name}</div>
-            </div>
-            <Link
-              to="/confirm"
-              className="rounded-full bg-[#F4600C] px-4 py-1.5 text-xs font-semibold text-white shrink-0"
-            >
-              Review order
-            </Link>
-          </div>
-        )}
+      <div className="app-page">
+        <div className="wrap chat-page">
+          <h1 className="sr">Chat with Genie</h1>
 
-        {/* Dark Genie Chat Container (02-genie-chat.png) */}
-        <section
-          className={`min-w-0 w-full rounded-2xl sm:rounded-3xl bg-[#1B1411] text-[#FFF8F1] ${
-            cart && cart.items.length > 0
-              ? 'h-[calc(100dvh-194px)]'
-              : 'h-[calc(100dvh-134px)]'
-          } lg:h-[calc(100vh-140px)] min-h-[420px] flex flex-col justify-between p-3.5 sm:p-5 lg:p-6 shadow-sm overflow-hidden`}
-        >
-          {/* Subtle voice & new chat controls */}
-          <div className="flex items-center justify-between gap-3 pb-2 text-[11px] text-[#E7D8CD]/70">
-            <div className="flex items-center gap-3">
+          <section className="chat" aria-label="Chat">
+            <header className="chat-head">
+              <span className="face" />
+              <p>
+                <b>Genie</b>
+                <small id="mood">
+                  {streaming ? 'Thinking…' : listening ? 'Listening…' : `${meal.label} · Safe AI ordering`}
+                </small>
+              </p>
+              <label className="auto">
+                <input
+                  type="checkbox"
+                  checked={autoSendVoice}
+                  onChange={(e) => setAutoSendVoice(e.target.checked)}
+                />{' '}
+                Auto-send voice
+              </label>
               <button
                 type="button"
-                onClick={startNewChat}
-                className="inline-flex items-center gap-1 hover:text-white"
+                className="ghost"
+                aria-pressed={speakReplies}
+                onClick={() => {
+                  setSpeakReplies((v) => {
+                    if (v) stopSpeaking();
+                    return !v;
+                  });
+                }}
               >
-                <RotateCcw className="h-3 w-3" />
-                <span>New chat</span>
+                {speakReplies ? 'Sound on' : 'Sound off'}
+              </button>
+              <button type="button" className="ghost" onClick={startNewChat}>
+                New chat
+              </button>
+            </header>
+
+            {listening ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-center space-y-5 px-4">
+                <div className="flex items-end gap-1.5 h-16">
+                  {[30, 55, 85, 100, 70, 95, 60, 80, 40].map((h, idx) => (
+                    <span
+                      key={idx}
+                      className="w-2 rounded-full bg-[#F4600C] animate-pulse"
+                      style={{ height: `${h}%` }}
+                    />
+                  ))}
+                </div>
+                <div className="space-y-1">
+                  <div className="font-serif-brand text-xl text-white">
+                    &ldquo;Kuch teekha mangwao, 300 ke andar&rdquo;
+                  </div>
+                  <p className="text-xs text-[#E7D8CD]/75">
+                    Listening. Check the words before you send.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleMic}
+                  aria-label="Stop listening"
+                  className="h-14 w-14 rounded-full bg-[#F4600C] text-white flex items-center justify-center hover:bg-[#d95308] shadow-lg"
+                >
+                  <MicOff className="h-6 w-6" />
+                </button>
+              </div>
+            ) : (
+              <div
+                ref={messagesContainerRef}
+                role="log"
+                aria-live="polite"
+                tabIndex={0}
+                className="log"
+              >
+                {!loadingHistory && turns.length === 0 && (
+                  <div className="msg bot">
+                    <p className="font-semibold text-white mb-1">{meal.greeting}.</p>
+                    <p className="text-xs sm:text-sm text-[#E7D8CD]">
+                      Ask in English or Hinglish — your diet, allergies, and budget are always
+                      checked.
+                    </p>
+                  </div>
+                )}
+
+                {turns.map((turn) => (
+                  <React.Fragment key={turn.id}>
+                    {turn.role === 'user' ? (
+                      <div className="msg me">{turn.text}</div>
+                    ) : (
+                      <div className="msg bot space-y-2.5">
+                        {turn.text ? (
+                          <div className="text-xs sm:text-sm text-[#FFF8F1] leading-relaxed">
+                            {renderChatText(turn.text)}
+                          </div>
+                        ) : streaming ? (
+                          <div className="typing" aria-label="Thinking">
+                            <i />
+                            <i />
+                            <i />
+                          </div>
+                        ) : null}
+
+                        {turn.preview && (
+                          <div
+                            className={`rounded-2xl bg-[#FFF8F1] text-[#1F1512] p-4 space-y-3 border-2 ${
+                              turn.preview.requires_high_value_confirm
+                                ? 'border-[#F4600C]'
+                                : 'border-[#F0E3D8]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1E8E4A]">
+                                <ShieldCheck className="h-4 w-4" />
+                                <span>
+                                  {turn.preview.requires_high_value_confirm
+                                    ? `This order is ₹${turn.preview.total}`
+                                    : `Preview · ${turn.preview.restaurant.name}`}
+                                </span>
+                              </div>
+                              {countdownSec !== null && (
+                                <span className="text-xs font-medium text-[#F4600C]">
+                                  {Math.floor(countdownSec / 60)}:
+                                  {String(countdownSec % 60).padStart(2, '0')}
+                                </span>
+                              )}
+                            </div>
+
+                            <ul className="text-xs space-y-1">
+                              {turn.preview.items.map((item) => (
+                                <li key={item.dish_id} className="flex justify-between">
+                                  <span>
+                                    {item.quantity}× {item.name}
+                                  </span>
+                                  <span className="font-semibold">₹{item.line_total}</span>
+                                </li>
+                              ))}
+                            </ul>
+
+                            {turn.preview.requires_high_value_confirm && (
+                              <p className="text-xs text-[#75665F]">
+                                It is above ₹2,000, so please confirm once more.
+                              </p>
+                            )}
+
+                            {activePreview?.confirmation_id === turn.preview.confirmation_id && (
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  disabled={streaming}
+                                  onClick={() =>
+                                    void sendMessage('Yes, place the order', 'place_order')
+                                  }
+                                  className="rounded-full bg-[#F4600C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#d95308] disabled:opacity-50"
+                                >
+                                  Place ₹{turn.preview.total} (COD)
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={streaming}
+                                  onClick={() =>
+                                    void sendMessage(
+                                      'Yes, place the order using my wallet',
+                                      'place_order',
+                                    )
+                                  }
+                                  className="rounded-full bg-[#1E8E4A] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                                >
+                                  Pay via Wallet
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={streaming}
+                                  onClick={() =>
+                                    void sendMessage(
+                                      'Yes, place the order using direct UPI',
+                                      'place_order',
+                                    )
+                                  }
+                                  className="rounded-full border border-[#1F1512] px-4 py-2 text-xs font-semibold text-[#1F1512] hover:bg-[#FFF8F1] disabled:opacity-50"
+                                >
+                                  Direct UPI
+                                </button>
+                                <Link
+                                  to="/cart"
+                                  className="rounded-full border border-[#F4600C] px-4 py-2 text-xs font-semibold text-[#F4600C]"
+                                >
+                                  Change order
+                                </Link>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {turn.order && <LiveOrderBubble order={turn.order} />}
+                      </div>
+                    )}
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
+
+            {error && (
+              <div className="rounded-xl bg-red-900/60 border border-red-500/40 px-3.5 py-2 text-xs text-red-100">
+                {error}
+              </div>
+            )}
+
+            {!streaming && (
+              <div className="suggest">
+                {usuals[0] && (
+                  <button
+                    type="button"
+                    className="suggestion"
+                    onClick={() =>
+                      void sendMessage(`Order my usual from ${usuals[0]!.restaurant_name}`)
+                    }
+                  >
+                    Order my usual (₹{usuals[0].total})
+                  </button>
+                )}
+                {meal.suggestions.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className="suggestion"
+                    onClick={() => void sendMessage(s)}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <form
+              className="composer"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendMessage(input);
+              }}
+            >
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                disabled={streaming}
+                maxLength={2000}
+                placeholder='Ask Genie or "make it two"'
+                aria-label="Message Genie"
+              />
+              <button
+                type="button"
+                onClick={toggleMic}
+                aria-label={listening ? 'Stop voice input' : 'Speak'}
+                className={`round${listening ? ' live' : ''}`}
+              >
+                <Mic className="h-4 w-4" />
               </button>
               <button
+                type="submit"
+                disabled={streaming || !input.trim()}
+                aria-label="Send"
+                className="round send"
+              >
+                <ArrowUp className="h-4 w-4" />
+              </button>
+            </form>
+          </section>
+
+          <aside className={`panel live${liveOpen ? ' open' : ''}`} aria-label="Live cart">
+            <div className="live-head">
+              <button
                 type="button"
+                className="live-toggle"
+                aria-expanded={liveOpen}
+                onClick={() => setLiveOpen((v) => !v)}
+              >
+                {cartCount > 0
+                  ? `${cartCount} item(s) · ₹${cart?.total ?? 0} ${liveOpen ? '▲' : '▼'}`
+                  : `Live cart ${liveOpen ? '▲' : '▼'}`}
+              </button>
+              <h2>Live cart</h2>
+              <button
+                type="button"
+                className="chip"
                 onClick={async () => {
                   try {
                     const res = await apiFetch<{ group_cart: { code: string } }>('/api/group-carts', {
@@ -302,264 +658,19 @@ export function GeniePage() {
                     setError(err instanceof Error ? err.message : 'Could not start group order');
                   }
                 }}
-                className="lg:hidden inline-flex items-center gap-1 hover:text-white"
               >
-                <Users className="h-3 w-3" />
-                <span>Group order</span>
+                Group order
               </button>
             </div>
-            <div className="flex items-center gap-3">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoSendVoice}
-                  onChange={(e) => setAutoSendVoice(e.target.checked)}
-                  className="accent-[#F4600C]"
-                />
-                Auto-send voice
-              </label>
-              <button
-                type="button"
-                onClick={() => setSpeakReplies((v) => !v)}
-                aria-label={speakReplies ? 'Mute voice replies' : 'Speak voice replies'}
-                className="hover:text-white"
-              >
-                {speakReplies ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-              </button>
+            <div className="live-body">
+              <CartPanel
+                hideHeader
+                ctaLabel="Review order"
+                onCtaClick={() => navigate('/confirm')}
+              />
             </div>
-          </div>
-
-          {/* Listening Overlay (15-voice.png) OR Chat Messages */}
-          {listening ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-center space-y-5 px-4">
-              <div className="flex items-end gap-1.5 h-16">
-                {[30, 55, 85, 100, 70, 95, 60, 80, 40].map((h, idx) => (
-                  <span
-                    key={idx}
-                    className="w-2 rounded-full bg-[#F4600C] animate-pulse"
-                    style={{ height: `${h}%` }}
-                  />
-                ))}
-              </div>
-              <div className="space-y-1">
-                <div className="font-serif-brand text-xl text-white">
-                  &ldquo;Kuch teekha mangwao, 300 ke andar&rdquo;
-                </div>
-                <p className="text-xs text-[#E7D8CD]/75">
-                  Listening. Check the words before you send.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={toggleMic}
-                aria-label="Stop listening"
-                className="h-14 w-14 rounded-full bg-[#F4600C] text-white flex items-center justify-center hover:bg-[#d95308] shadow-lg"
-              >
-                <MicOff className="h-6 w-6" />
-              </button>
-            </div>
-          ) : (
-            <div aria-live="polite" className="flex-1 overflow-y-auto space-y-4 pr-1">
-              {!loadingHistory && turns.length === 0 && (
-                <div className="rounded-2xl bg-[#2E2522] p-5 text-sm text-[#E7D8CD] space-y-3">
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#F4600C]/20 text-[#F4600C] px-2.5 py-0.5 text-[11px] font-semibold">
-                    {meal.label}
-                  </div>
-                  <p className="font-medium text-white">
-                    {meal.greeting}. Ask in English or Hinglish — your diet, allergies, and budget are always checked.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {usuals[0] && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void sendMessage(`Order my usual from ${usuals[0]!.restaurant_name}`)
-                        }
-                        className="rounded-full bg-[#F4600C] text-white px-3.5 py-1.5 text-xs font-semibold hover:bg-[#d95308]"
-                      >
-                        Order my usual (₹{usuals[0].total})
-                      </button>
-                    )}
-                    {meal.suggestions.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => void sendMessage(s)}
-                        className="rounded-full border border-[#FFF8F1]/15 bg-[#1B1411] px-3.5 py-1.5 text-xs hover:border-[#F4600C]"
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {turns.map((turn) => (
-                <div
-                  key={turn.id}
-                  className={`flex flex-col animate-msg-in ${
-                    turn.role === 'user' ? 'items-end' : 'items-start'
-                  }`}
-                >
-                  {turn.role === 'user' ? (
-                    <div className="max-w-[82%] rounded-2xl bg-[#FFF8F1] text-[#1F1512] px-4 py-2.5 text-xs sm:text-sm font-medium shadow-sm">
-                      {turn.text}
-                    </div>
-                  ) : (
-                    <div className="max-w-[90%] space-y-2.5">
-                      {turn.text ? (
-                        <div className="rounded-2xl bg-[#2E2522] px-4 py-3 text-xs sm:text-sm text-[#FFF8F1] whitespace-pre-wrap leading-relaxed">
-                          {renderChatText(turn.text)}
-                        </div>
-                      ) : streaming ? (
-                        <div className="rounded-2xl bg-[#2E2522] px-4 py-3 text-xs sm:text-sm text-[#E7D8CD] inline-flex items-center gap-2">
-                          <span className="inline-flex gap-1">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#F4600C] animate-bounce [animation-delay:-0.2s]" />
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#F4600C] animate-bounce [animation-delay:-0.1s]" />
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#F4600C] animate-bounce" />
-                          </span>
-                          <span>Thinking...</span>
-                        </div>
-                      ) : null}
-
-                      {turn.preview && (
-                        <div
-                          className={`rounded-2xl bg-[#FFF8F1] text-[#1F1512] p-4 space-y-3 border-2 ${
-                            turn.preview.requires_high_value_confirm
-                              ? 'border-[#F4600C]'
-                              : 'border-[#F0E3D8]'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1E8E4A]">
-                              <ShieldCheck className="h-4 w-4" />
-                              <span>
-                                {turn.preview.requires_high_value_confirm
-                                  ? `This order is ₹${turn.preview.total}`
-                                  : `Preview · ${turn.preview.restaurant.name}`}
-                              </span>
-                            </div>
-                            {countdownSec !== null && (
-                              <span className="text-xs font-medium text-[#F4600C]">
-                                {Math.floor(countdownSec / 60)}:
-                                {String(countdownSec % 60).padStart(2, '0')}
-                              </span>
-                            )}
-                          </div>
-
-                          <ul className="text-xs space-y-1">
-                            {turn.preview.items.map((item) => (
-                              <li key={item.dish_id} className="flex justify-between">
-                                <span>
-                                  {item.quantity}× {item.name}
-                                </span>
-                                <span className="font-semibold">₹{item.line_total}</span>
-                              </li>
-                            ))}
-                          </ul>
-
-                          {turn.preview.requires_high_value_confirm && (
-                            <p className="text-xs text-[#75665F]">
-                              It is above ₹2,000, so please confirm once more.
-                            </p>
-                          )}
-
-                          {activePreview?.confirmation_id === turn.preview.confirmation_id && (
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                disabled={streaming}
-                                onClick={() =>
-                                  void sendMessage('Yes, place the order', 'place_order')
-                                }
-                                className="rounded-full bg-[#F4600C] px-5 py-2 text-xs font-semibold text-white hover:bg-[#d95308] disabled:opacity-50"
-                              >
-                                Place ₹{turn.preview.total} order
-                              </button>
-                              <Link
-                                to="/cart"
-                                className="rounded-full border border-[#F4600C] px-4 py-2 text-xs font-semibold text-[#F4600C]"
-                              >
-                                Change order
-                              </Link>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {turn.order && <LiveOrderBubble order={turn.order} />}
-                    </div>
-                  )}
-                </div>
-              ))}
-              <div ref={bottomRef} />
-            </div>
-          )}
-
-          {error && (
-            <div className="mt-2 rounded-xl bg-red-900/60 border border-red-500/40 px-3.5 py-2 text-xs text-red-100">
-              {error}
-            </div>
-          )}
-
-          {usuals[0] && turns.length > 0 && !streaming && (
-            <div className="pt-2 flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() =>
-                  void sendMessage(`Order my usual from ${usuals[0]!.restaurant_name}`)
-                }
-                className="rounded-full bg-[#2E2522] border border-[#F4600C]/40 px-3 py-1 text-[11px] font-medium text-[#FFF8F1] hover:border-[#F4600C]"
-              >
-                Order my usual: {usuals[0].items.map((i) => i.name).join(', ')} (₹{usuals[0].total})
-              </button>
-            </div>
-          )}
-
-          {/* White Pill Input Bar inside Dark Chat (02-genie-chat.png) */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void sendMessage(input);
-            }}
-            className="mt-3 sm:mt-4 rounded-full bg-white p-1.5 pl-4 flex items-center gap-1.5 min-w-0 w-full"
-          >
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              disabled={streaming}
-              maxLength={2000}
-              placeholder='Ask anything, or "make it two"'
-              className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-[#1F1512] placeholder:text-[#75665F] focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={toggleMic}
-              aria-label={listening ? 'Stop voice input' : 'Start voice input'}
-              className="p-2 text-[#F4600C] hover:opacity-80 shrink-0"
-            >
-              <Mic className="h-4 w-4" />
-            </button>
-            <button
-              type="submit"
-              disabled={streaming || !input.trim()}
-              aria-label="Send message"
-              className="h-9 w-9 rounded-full bg-[#F4600C] text-white flex items-center justify-center hover:bg-[#d95308] disabled:opacity-40 shrink-0"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </button>
-          </form>
-        </section>
-
-        {/* Right Live Cart Card (desktop) */}
-        <aside className="hidden lg:block lg:sticky lg:top-24">
-          <CartPanel
-            title="Live cart"
-            ctaLabel="Review order"
-            onCtaClick={() => navigate('/confirm')}
-          />
-        </aside>
+          </aside>
+        </div>
       </div>
     </Layout>
   );

@@ -12,12 +12,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec vitest run evals/check.test.ts packages/core/src/eta.test.ts packages/core/src/orders.test.ts packages/core/src/guardrails/dish.test.ts packages/core/src/geo.test.ts apps/server/src/agent/consent.test.ts
+      - if: ${{ secrets.DATABASE_URL != '' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET || 'ci-test-session-secret-minimum-32-chars' }}
+        run: pnpm test

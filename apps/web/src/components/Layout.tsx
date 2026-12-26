@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home,
@@ -6,6 +6,7 @@ import {
   Search,
   ShoppingCart,
   User,
+  Wallet,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 
@@ -54,7 +55,7 @@ export function BrandWordmark({ stacked = false }: { stacked?: boolean }) {
     );
   }
   return (
-    <span className="font-serif-brand text-xl tracking-tight">
+    <span className="font-serif-brand text-lg sm:text-xl tracking-tight whitespace-nowrap">
       <span className="text-[#1F1512]">Twiggy </span>
       <span className="text-[#F4600C]">Genie</span>
     </span>
@@ -70,9 +71,15 @@ export function Layout({
 }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { cart } = useAuth();
+  const { user, cart, walletBalance, refreshWallet } = useAuth();
   const [navSearch, setNavSearch] = useState('');
   const cartCount = cart?.items.reduce((s, i) => s + i.quantity, 0) ?? 0;
+
+  useEffect(() => {
+    if (!minimal && user) {
+      void refreshWallet();
+    }
+  }, [minimal, user, pathname, refreshWallet]);
 
   function onSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -81,11 +88,21 @@ export function Layout({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFF8F1] text-[#1F1512] overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-[#FFF8F1] text-[#1F1512] overflow-x-clip">
       {/* Top Header Bar (matches design/web) */}
-      <header className="sticky top-0 z-30 bg-[#FFF8F1]/95 backdrop-blur border-b border-[#F0E3D8]">
-        <div className="max-w-[1280px] mx-auto px-4 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-8">
+      <header
+        style={{
+          background:
+            'linear-gradient(135deg, rgba(255, 250, 245, 0.72) 0%, rgba(242, 232, 224, 0.56) 50%, rgba(255, 248, 241, 0.68) 100%)',
+          backdropFilter: 'blur(18px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(18px) saturate(160%)',
+          boxShadow:
+            '0 4px 24px rgba(25, 18, 13, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.75)',
+        }}
+        className="sticky top-0 z-30 border-b border-white/60"
+      >
+        <div className="max-w-[1280px] mx-auto px-3 sm:px-4 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-4 sm:gap-8 min-w-0">
             <Link to="/" className="shrink-0 focus:outline-none">
               <BrandWordmark />
             </Link>
@@ -95,7 +112,7 @@ export function Layout({
                 {TOP_NAV.map((item) => {
                   const active =
                     item.to === '/'
-                      ? pathname === '/' || pathname.startsWith('/search') || pathname.startsWith('/restaurants') || pathname.startsWith('/cart') || pathname.startsWith('/confirm')
+                      ? pathname === '/'
                       : pathname.startsWith(item.to);
                   return (
                     <Link
@@ -119,7 +136,7 @@ export function Layout({
           </div>
 
           {!minimal && (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               <form onSubmit={onSearchSubmit} className="hidden sm:block relative w-64 lg:w-72">
                 <Search className="h-4 w-4 text-[#75665F] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -134,17 +151,30 @@ export function Layout({
               <Link
                 to="/search"
                 aria-label="Search restaurants"
-                className="sm:hidden inline-flex h-9 w-9 items-center justify-center rounded-full text-[#1F1512] hover:bg-[#F0E3D8]/50 transition-colors"
+                className="sm:hidden inline-flex h-8 w-8 items-center justify-center rounded-full text-[#1F1512] hover:bg-[#F0E3D8]/50 transition-colors"
               >
-                <Search className="h-5 w-5" />
+                <Search className="h-4 w-4" />
               </Link>
 
+              {user && walletBalance !== null && (
+                <Link
+                  to="/profile"
+                  aria-label={`Twiggy Wallet balance ₹${walletBalance}`}
+                  title="Twiggy Wallet"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-[#F0E3D8] bg-white px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-[#1F1512] hover:border-[#F4600C] hover:text-[#F4600C] transition-colors shrink-0"
+                >
+                  <Wallet className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-[#F4600C]" />
+                  <span>₹{walletBalance}</span>
+                </Link>
+              )}
+
               <Link
+                id="nav-cart-link"
                 to="/cart"
                 aria-label="Cart"
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-[#F4600C] hover:bg-[#F4600C]/10 transition-colors"
+                className="relative inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full text-[#F4600C] hover:bg-[#F4600C]/10 transition-colors"
               >
-                <ShoppingCart className="h-5 w-5" />
+                <ShoppingCart className="h-4 w-4 sm:h-5 sm:w-5" />
                 {cartCount > 0 && (
                   <span className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 rounded-full bg-[#F4600C] text-white text-[10px] font-bold flex items-center justify-center">
                     {cartCount}
@@ -157,7 +187,10 @@ export function Layout({
       </header>
 
       {/* Main Content */}
-      <main key={pathname} className="flex-1 pb-24 md:pb-10 animate-page-enter">
+      <main
+        key={pathname}
+        className={`flex-1 ${pathname === '/genie' ? 'pb-16 md:pb-0' : 'pb-24 md:pb-10'} animate-page-enter`}
+      >
         {children}
       </main>
 

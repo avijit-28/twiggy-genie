@@ -10,6 +10,7 @@ import {
   type City,
   type Diet,
 } from '@twiggy/shared';
+import { verifyAddressInCity, type FetchLike } from './geo.js';
 import { normalizeAllergenList } from './guardrails/dish.js';
 
 const SESSION_TTL_DAYS = 7;
@@ -260,12 +261,17 @@ export async function updateProfile(
     lat: number;
     lng: number;
   },
+  options?: { fetchFn?: FetchLike },
 ) {
   const [prevProfile] = await db
     .select({ city: profiles.city })
     .from(profiles)
     .where(eq(profiles.userId, userId))
     .limit(1);
+
+  const geo = await verifyAddressInCity(input.address, input.city, {
+    fetchFn: options?.fetchFn,
+  });
 
   const normalizedAllergens = validateAndNormalizeAllergens(input.allergens);
   const [updated] = await db
@@ -276,8 +282,8 @@ export async function updateProfile(
       budget: input.budget,
       city: input.city,
       address: input.address,
-      lat: input.lat,
-      lng: input.lng,
+      lat: geo.lat ?? input.lat,
+      lng: geo.lng ?? input.lng,
     })
     .where(eq(profiles.userId, userId))
     .returning();

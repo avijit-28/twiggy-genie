@@ -12,10 +12,11 @@ import {
   profiles,
   restaurants,
 } from '@twiggy/db';
-import { AppError } from '@twiggy/shared';
+import { AppError, type PaymentMethod, type PaymentStatus } from '@twiggy/shared';
 import { etaMinutes, haversineKm } from './eta.js';
 import { checkDish, sanitizeText } from './guardrails/dish.js';
 import { buildOrderSchedule } from './orders.js';
+import { debitWalletTx } from './wallet.js';
 
 export interface OrderConfig {
   ttlSeconds: number;
@@ -231,7 +232,11 @@ export async function previewOrder(
 export async function placeOrder(
   db: Db,
   userId: string,
-  input: { confirmation_id: string; confirm_high_value?: boolean },
+  input: {
+    confirmation_id: string;
+    confirm_high_value?: boolean;
+    payment_method?: PaymentMethod;
+  },
   config: Pick<OrderConfig, 'highValueLimit' | 'simSpeed'>,
   now = new Date(),
 ) {
@@ -304,6 +309,8 @@ export async function placeOrder(
     }
 
     const schedule = buildOrderSchedule(now, state.eta_min, config.simSpeed);
+    const paymentMethod: PaymentMethod = input.payment_method ?? 'cod';
+    const paymentStatus: PaymentStatus = paymentMethod === 'cod' ? 'PENDING' : 'PAID';
 
     const [createdOrder] = await tx
       .insert(orders)
@@ -316,11 +323,24 @@ export async function placeOrder(
         schedule,
         addressSnapshot: state.profile.address,
         groupCode: state.cart.groupCode ?? null,
+        paymentMethod,
+        paymentStatus,
         placedAt: now,
       })
       .returning();
 
     if (!createdOrder) throw new Error('Failed to create order');
+
+    if (paymentMethod === 'wallet') {
+      await debitWalletTx(
+        tx,
+        userId,
+        state.total,
+        createdOrder.id,
+        `Order from ${state.restaurant.name}`,
+        now,
+      );
+    }
 
     await tx.insert(orderItems).values(
       state.snapshots.map((item) => ({
@@ -372,6 +392,8 @@ export async function placeOrder(
         quantity: i.quantity,
       })),
       address: state.profile.address,
+      payment_method: paymentMethod,
+      payment_status: paymentStatus,
       placed_at: now.toISOString(),
     };
   });

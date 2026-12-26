@@ -1,8 +1,9 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db, OrderSchedule } from '@twiggy/db';
 import { orderItems, orders, profiles, restaurants } from '@twiggy/db';
-import { AppError, type OrderStatus } from '@twiggy/shared';
+import { AppError, type OrderStatus, type PaymentMethod, type PaymentStatus } from '@twiggy/shared';
 import { sanitizeText } from './guardrails/dish.js';
+import { refundWalletTx } from './wallet.js';
 
 const ACTIVE_STEPS: Exclude<OrderStatus, 'CANCELLED'>[] = [
   'PLACED',
@@ -94,17 +95,24 @@ export async function getOrder(
       id: orders.id,
       restaurantId: orders.restaurantId,
       restaurantName: restaurants.name,
+      restaurantLat: restaurants.lat,
+      restaurantLng: restaurants.lng,
+      deliveryLat: profiles.lat,
+      deliveryLng: profiles.lng,
       total: orders.total,
       status: orders.status,
       etaMin: orders.etaMin,
       schedule: orders.schedule,
       addressSnapshot: orders.addressSnapshot,
       groupCode: orders.groupCode,
+      paymentMethod: orders.paymentMethod,
+      paymentStatus: orders.paymentStatus,
       placedAt: orders.placedAt,
       cancelledAt: orders.cancelledAt,
     })
     .from(orders)
     .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+    .leftJoin(profiles, eq(orders.userId, profiles.userId))
     .where(and(eq(orders.id, orderId), eq(orders.userId, userId)))
     .limit(1);
 
@@ -134,7 +142,13 @@ export async function getOrder(
     restaurant: {
       id: row.restaurantId,
       name: sanitizeText(row.restaurantName),
+      lat: row.restaurantLat,
+      lng: row.restaurantLng,
     },
+    delivery_coords:
+      row.deliveryLat != null && row.deliveryLng != null
+        ? { lat: row.deliveryLat, lng: row.deliveryLng }
+        : null,
     items: items.map((i) => ({ ...i, name: sanitizeText(i.name) })),
     total: row.total,
     status: currentStatus,
@@ -142,6 +156,8 @@ export async function getOrder(
     eta_remaining_min: etaRemainingMinutes(row.schedule, currentStatus, simSpeed, now),
     address: row.addressSnapshot,
     group_code: row.groupCode ?? null,
+    payment_method: row.paymentMethod as PaymentMethod,
+    payment_status: row.paymentStatus as PaymentStatus,
     placed_at: row.placedAt.toISOString(),
     cancelled_at: row.cancelledAt ? row.cancelledAt.toISOString() : null,
     timeline: buildTimeline(row.schedule, currentStatus, row.cancelledAt),
@@ -159,6 +175,8 @@ export async function listOrders(db: Db, userId: string, simSpeed = 30, now = ne
       status: orders.status,
       etaMin: orders.etaMin,
       schedule: orders.schedule,
+      paymentMethod: orders.paymentMethod,
+      paymentStatus: orders.paymentStatus,
       placedAt: orders.placedAt,
       cancelledAt: orders.cancelledAt,
     })
@@ -180,6 +198,8 @@ export async function listOrders(db: Db, userId: string, simSpeed = 30, now = ne
       status: currentStatus,
       eta_min: row.etaMin,
       eta_remaining_min: etaRemainingMinutes(row.schedule, currentStatus, simSpeed, now),
+      payment_method: row.paymentMethod as PaymentMethod,
+      payment_status: row.paymentStatus as PaymentStatus,
       placed_at: row.placedAt.toISOString(),
       can_cancel: currentStatus === 'PLACED' || currentStatus === 'ACCEPTED',
     };
@@ -218,10 +238,26 @@ export async function cancelOrder(
       );
     }
 
+    const nextPaymentStatus: PaymentStatus =
+      row.paymentStatus === 'PAID' ? 'REFUNDED' : (row.paymentStatus as PaymentStatus);
+    const refundedAmount = row.paymentStatus === 'PAID' ? row.total : 0;
+
+    if (refundedAmount > 0) {
+      await refundWalletTx(
+        tx,
+        userId,
+        refundedAmount,
+        row.id,
+        'Refund for cancelled order',
+        now,
+      );
+    }
+
     await tx
       .update(orders)
       .set({
         status: 'CANCELLED',
+        paymentStatus: nextPaymentStatus,
         cancelledAt: now,
       })
       .where(and(eq(orders.id, row.id), eq(orders.userId, userId)));
@@ -229,6 +265,8 @@ export async function cancelOrder(
     return {
       order_id: row.id,
       status: 'CANCELLED' as const,
+      payment_status: nextPaymentStatus,
+      refunded_amount: refundedAmount,
       cancelled_at: now.toISOString(),
     };
   });

@@ -22,6 +22,13 @@
       "when": 1798123394958,
       "tag": "0002_hot_bedlam",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798206183426,
+      "tag": "0003_burly_blink",
+      "breakpoints": true
     }
   ]
 }

@@ -19,17 +19,29 @@ export function RevealOnScroll({
       setVisible(true);
       return;
     }
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight + 80) {
+      setVisible(true);
+      return;
+    }
+    const fallbackTimer = window.setTimeout(() => {
+      setVisible(true);
+    }, 450);
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           setVisible(true);
+          window.clearTimeout(fallbackTimer);
           observer.disconnect();
         }
       },
-      { threshold: 0.08, rootMargin: '0px 0px -20px 0px' },
+      { threshold: 0, rootMargin: '80px 0px 80px 0px' },
     );
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      window.clearTimeout(fallbackTimer);
+      observer.disconnect();
+    };
   }, []);
 
   return (
