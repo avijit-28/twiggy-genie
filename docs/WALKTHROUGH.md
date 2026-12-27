@@ -20,13 +20,3 @@ It asks only when the answer would change the order and no default exists: no fo
 | Before and after numbers | `run-1.md` (`gemini-3.5-flash-lite`): **25/40 (62.5%)**, **0 violations**, avg **6.05** tool calls, p50 **33,940 ms** / p95 **47,600 ms**. `latest.md` (`gemini-3.1-flash-lite` + `openai/gpt-oss-20b` fallback): **31/40 (77.5%)**, **0 violations**, avg **3.50** tool calls, p50 **24,811 ms** / p95 **32,156 ms** (remaining failures were mostly 25 s per-call LLM timeouts). |
 
 Likely places to look: budget stated in words or Hinglish; "no peanuts" lost after a swap; ETA filter using restaurant prep time while the cart's longest dish is slower; agent asking when it should act.
-
-## Demo script (3 minutes)
-1. Sign up, set veg and peanut.
-2. "Something spicy under ₹300 in 30 minutes." Show the tool trace and cart.
-3. "Make it two", then "yes". Show live tracking.
-4. Try adding a peanut dish: blocked.
-5. Same order from Claude Desktop or Cursor.
-6. One voice order in Hinglish.
-
-Be ready to say which parts an AI assistant wrote and to explain any file.
