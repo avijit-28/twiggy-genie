@@ -10,6 +10,7 @@ Order food from any AI assistant over MCP, or from Genie, Twiggy's own web chat.
 | Web app | https://twiggy-genie-re6k.onrender.com |
 | MCP endpoint | https://twiggy-genie-re6k.onrender.com/mcp |
 | Health | https://twiggy-genie-re6k.onrender.com/healthz |
+| Demo video | https://drive.google.com/file/d/11RrRgEDX0Xar_FmCD_US0mDjhGFB5g9Q/view?usp=sharing |
 
 ## Test Logins & Demo Access
 The database seed loads the 120 restaurants and 3,000 dishes (no shared static user passwords are seeded so every user's cart, orders, and profile stay isolated):
