@@ -34,3 +34,15 @@ Thumbs.db
 .neon
 evals/results/*.json
 evals/results/smoke.md
+memory.md
+AGENTS.md
+docs/ANIMATIONS.md
+docs/APP_PAGES_BUILD_GUIDE.md
+docs/AUTH.md
+docs/FRONT_BUILD_GUIDE.md
+docs/HOME_BUILD_GUIDE.md
+docs/LANDING.md
+docs/LANDING_INTEGRATION.md
+docs/ORDER_DETAIL_BUILD_GUIDE.md
+docs/PHASES.md
+docs/SUBMISSION.md

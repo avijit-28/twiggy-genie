@@ -98,9 +98,7 @@ Latest full run: **13 test files passed, 67/67 tests passed** (`eta`, `orders`, 
 | File | Contents |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System, flows, code layout |
-| [AGENTS.md](AGENTS.md) | Instructions for your AI coding assistant |
 | [docs/PRD.md](docs/PRD.md) | Requirements and acceptance criteria |
-| [docs/PHASES.md](docs/PHASES.md) | 4-day task plan |
 | [docs/RULES.md](docs/RULES.md) | Coding and safety rules |
 | [docs/DESIGN.md](docs/DESIGN.md) | UI system and every page |
 | [docs/DATABASE.md](docs/DATABASE.md) | Schema |
@@ -114,4 +112,3 @@ Latest full run: **13 test files passed, 67/67 tests passed** (`eta`, `orders`, 
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Hosting |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Choices and open questions |
 | [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) | Interview preparation |
-| [docs/SUBMISSION.md](docs/SUBMISSION.md) | Final checklist |
